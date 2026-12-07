@@ -1,0 +1,30 @@
+[package]
+name = "roofline_perp"
+version = "0.1.0"
+description = "Roofline housing-index perpetual market with LP vault"
+edition = "2021"
+rust-version = "1.84"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "roofline_perp"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "roofline_oracle/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "0.32.1"
+anchor-spl = "0.32.1"
+# Only the oracle's account types are used (OracleView interface); no CPI is performed.
+roofline_oracle = { path = "../roofline_oracle", features = ["cpi"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

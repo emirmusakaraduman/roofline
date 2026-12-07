@@ -1,0 +1,333 @@
+use anchor_lang::prelude::*;
+
+pub mod errors;
+pub mod logic;
+pub mod state;
+
+use errors::OracleError;
+use logic::*;
+use state::*;
+
+declare_id!("AVoNFULDAHZiAmpkz9RzkN4ELeeNZU2FoRLR1hBQRsrq");
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
+pub struct InitParams {
+    pub publishers: Vec<Pubkey>,
+    pub threshold: u8,
+    pub max_round_deviation_bps: u16,
+    pub max_period_change_bps: u16,
+    pub max_staleness_secs: i64,
+    pub timelock_secs: i64,
+}
+
+#[event]
+pub struct RoundFinalized {
+    pub feed_id: [u8; 16],
+    pub period: u32,
+    pub value: u64,
+    pub accepted: u8,
+    pub halted: bool,
+}
+
+#[program]
+pub mod roofline_oracle {
+    use super::*;
+
+    /// Creates the feed. `admin` must sign (a multisig vault in production).
+    pub fn initialize_feed(
+        ctx: Context<InitializeFeed>,
+        feed_id: [u8; 16],
+        params: InitParams,
+    ) -> Result<()> {
+        validate_publisher_set(&params.publishers, params.threshold)?;
+        require!(
+            params.max_round_deviation_bps <= 10_000 && params.max_period_change_bps <= 10_000,
+            OracleError::InvalidParam
+        );
+        require!(params.max_staleness_secs > 0, OracleError::InvalidParam);
+        require!(params.timelock_secs >= MIN_TIMELOCK_SECS, OracleError::InvalidParam);
+
+        let config = &mut ctx.accounts.config;
+        config.feed_id = feed_id;
+        config.admin = ctx.accounts.admin.key();
+        config.publishers = params.publishers;
+        config.threshold = params.threshold;
+        config.max_round_deviation_bps = params.max_round_deviation_bps;
+        config.max_period_change_bps = params.max_period_change_bps;
+        config.max_staleness_secs = params.max_staleness_secs;
+        config.timelock_secs = params.timelock_secs;
+        config.pending = None;
+        config.bump = ctx.bumps.config;
+
+        let feed = &mut ctx.accounts.feed;
+        feed.config = config.key();
+        feed.feed_id = feed_id;
+        feed.value = 0;
+        feed.period = 0;
+        feed.published_ts = 0;
+        feed.status = FeedStatus::Active; // reads as Stale until period > 0
+        feed.pending_since = 0;
+        feed.bump = ctx.bumps.feed;
+        Ok(())
+    }
+
+    /// A registered publisher creates the round account for `period` (no init_if_needed).
+    pub fn open_round(ctx: Context<OpenRound>, period: u32) -> Result<()> {
+        require!(valid_period(period), OracleError::InvalidPeriod);
+        require!(
+            ctx.accounts.config.publishers.contains(&ctx.accounts.publisher.key()),
+            OracleError::NotPublisher
+        );
+        require!(period > ctx.accounts.feed.period, OracleError::PeriodNotNewer);
+        require!(
+            period_not_future(period, Clock::get()?.unix_timestamp),
+            OracleError::PeriodInFuture
+        );
+
+        let now = Clock::get()?.unix_timestamp;
+        let feed = &mut ctx.accounts.feed;
+        if feed.pending_since == 0 || now.saturating_sub(feed.pending_since) >= UPDATE_LOCK_SECS {
+            feed.pending_since = now; // starts the trading lock; expiry bounds griefing (review R-02)
+        }
+
+        let round = &mut ctx.accounts.round;
+        round.config = ctx.accounts.config.key();
+        round.period = period;
+        round.submitters = Vec::new();
+        round.values = Vec::new();
+        round.finalized = false;
+        round.median = 0;
+        round.bump = ctx.bumps.round;
+        Ok(())
+    }
+
+    /// One submission per registered publisher per period.
+    pub fn submit(ctx: Context<Submit>, period: u32, value: u64) -> Result<()> {
+        let key = ctx.accounts.publisher.key();
+        require!(ctx.accounts.config.publishers.contains(&key), OracleError::NotPublisher);
+        require!(period > ctx.accounts.feed.period, OracleError::PeriodNotNewer);
+        require!(value > 0 && value <= MAX_VALUE, OracleError::InvalidValue);
+
+        let round = &mut ctx.accounts.round;
+        require!(!round.finalized, OracleError::RoundFinalized);
+        require!(round.period == period, OracleError::InvalidPeriod);
+        require!(!round.submitters.contains(&key), OracleError::AlreadySubmitted);
+        require!(round.submitters.len() < MAX_PUBLISHERS, OracleError::RoundFull);
+
+        round.submitters.push(key);
+        round.values.push(value);
+        Ok(())
+    }
+
+    /// Anyone may call. Median -> drop outliers -> need >= threshold agreeing -> final median.
+    pub fn finalize(ctx: Context<Finalize>, period: u32) -> Result<()> {
+        let config = &ctx.accounts.config;
+        let feed = &mut ctx.accounts.feed;
+        let round = &mut ctx.accounts.round;
+
+        require!(!round.finalized, OracleError::RoundFinalized);
+        require!(round.period == period, OracleError::InvalidPeriod);
+        require!(period > feed.period, OracleError::PeriodNotNewer);
+        require!(
+            period_not_future(period, Clock::get()?.unix_timestamp),
+            OracleError::PeriodInFuture
+        );
+
+        // Only submissions from publishers still registered count.
+        let vals: Vec<u64> = round
+            .submitters
+            .iter()
+            .zip(round.values.iter())
+            .filter(|(k, _)| config.publishers.contains(k))
+            .map(|(_, v)| *v)
+            .collect();
+        let m = config.threshold as usize;
+        require!(vals.len() >= m, OracleError::NotEnoughSubmissions);
+
+        let first = median(&vals).ok_or(OracleError::NotEnoughSubmissions)?;
+        let kept: Vec<u64> = vals
+            .iter()
+            .copied()
+            .filter(|v| within_deviation(*v, first, config.max_round_deviation_bps))
+            .collect();
+        require!(kept.len() >= m, OracleError::NotEnoughAgreement);
+        let value = median(&kept).ok_or(OracleError::NotEnoughAgreement)?;
+
+        let tripped = feed.period != 0
+            && breaker_tripped(feed.value, value, config.max_period_change_bps);
+        let halted = tripped || feed.status == FeedStatus::Halted;
+
+        let now = Clock::get()?.unix_timestamp;
+        feed.value = value;
+        feed.period = period;
+        feed.published_ts = now;
+        feed.pending_since = 0;
+        feed.status = if halted { FeedStatus::Halted } else { FeedStatus::Active };
+
+        round.finalized = true;
+        round.median = value;
+
+        emit!(RoundFinalized {
+            feed_id: config.feed_id,
+            period,
+            value,
+            accepted: u8::try_from(kept.len()).map_err(|_| OracleError::MathOverflow)?,
+            halted,
+        });
+        Ok(())
+    }
+
+    /// Admin proposes a full replacement publisher set + threshold; executable after the timelock.
+    pub fn propose_config_change(
+        ctx: Context<AdminConfig>,
+        new_publishers: Vec<Pubkey>,
+        new_threshold: u8,
+    ) -> Result<()> {
+        let config = &mut ctx.accounts.config;
+        require!(config.pending.is_none(), OracleError::ChangeAlreadyPending);
+        validate_publisher_set(&new_publishers, new_threshold)?;
+        let now = Clock::get()?.unix_timestamp;
+        let eta = now
+            .checked_add(config.timelock_secs)
+            .ok_or(OracleError::MathOverflow)?;
+        config.pending = Some(PendingChange {
+            publishers: new_publishers,
+            threshold: new_threshold,
+            eta,
+        });
+        Ok(())
+    }
+
+    pub fn execute_config_change(ctx: Context<AdminConfig>) -> Result<()> {
+        let config = &mut ctx.accounts.config;
+        let pending = config.pending.clone().ok_or(OracleError::NoPendingChange)?;
+        let now = Clock::get()?.unix_timestamp;
+        require!(now >= pending.eta, OracleError::TimelockNotElapsed);
+        validate_publisher_set(&pending.publishers, pending.threshold)?;
+        config.publishers = pending.publishers;
+        config.threshold = pending.threshold;
+        config.pending = None;
+        Ok(())
+    }
+
+    pub fn cancel_config_change(ctx: Context<AdminConfig>) -> Result<()> {
+        let config = &mut ctx.accounts.config;
+        require!(config.pending.is_some(), OracleError::NoPendingChange);
+        config.pending = None;
+        Ok(())
+    }
+
+    /// Admin (multisig) clears a circuit-breaker halt after human review.
+    pub fn resume_feed(ctx: Context<ResumeFeed>) -> Result<()> {
+        let feed = &mut ctx.accounts.feed;
+        require!(feed.status == FeedStatus::Halted, OracleError::FeedNotHalted);
+        feed.status = FeedStatus::Active;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(feed_id: [u8; 16])]
+pub struct InitializeFeed<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub admin: Signer<'info>,
+    #[account(
+        init, payer = payer, space = 8 + OracleConfig::INIT_SPACE,
+        seeds = [b"config", feed_id.as_ref()], bump
+    )]
+    pub config: Account<'info, OracleConfig>,
+    #[account(
+        init, payer = payer, space = 8 + FeedState::INIT_SPACE,
+        seeds = [b"feed", feed_id.as_ref()], bump
+    )]
+    pub feed: Account<'info, FeedState>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(period: u32)]
+pub struct OpenRound<'info> {
+    #[account(mut)]
+    pub publisher: Signer<'info>,
+    #[account(seeds = [b"config", config.feed_id.as_ref()], bump = config.bump)]
+    pub config: Account<'info, OracleConfig>,
+    #[account(
+        mut,
+        seeds = [b"feed", config.feed_id.as_ref()], bump = feed.bump,
+        has_one = config
+    )]
+    pub feed: Account<'info, FeedState>,
+    #[account(
+        init, payer = publisher, space = 8 + Round::INIT_SPACE,
+        seeds = [b"round", config.feed_id.as_ref(), &period.to_le_bytes()], bump
+    )]
+    pub round: Account<'info, Round>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(period: u32)]
+pub struct Submit<'info> {
+    pub publisher: Signer<'info>,
+    #[account(seeds = [b"config", config.feed_id.as_ref()], bump = config.bump)]
+    pub config: Account<'info, OracleConfig>,
+    #[account(
+        seeds = [b"feed", config.feed_id.as_ref()], bump = feed.bump,
+        has_one = config
+    )]
+    pub feed: Account<'info, FeedState>,
+    #[account(
+        mut,
+        seeds = [b"round", config.feed_id.as_ref(), &period.to_le_bytes()], bump = round.bump,
+        has_one = config
+    )]
+    pub round: Account<'info, Round>,
+}
+
+#[derive(Accounts)]
+#[instruction(period: u32)]
+pub struct Finalize<'info> {
+    pub caller: Signer<'info>,
+    #[account(seeds = [b"config", config.feed_id.as_ref()], bump = config.bump)]
+    pub config: Account<'info, OracleConfig>,
+    #[account(
+        mut,
+        seeds = [b"feed", config.feed_id.as_ref()], bump = feed.bump,
+        has_one = config
+    )]
+    pub feed: Account<'info, FeedState>,
+    #[account(
+        mut,
+        seeds = [b"round", config.feed_id.as_ref(), &period.to_le_bytes()], bump = round.bump,
+        has_one = config
+    )]
+    pub round: Account<'info, Round>,
+}
+
+#[derive(Accounts)]
+pub struct AdminConfig<'info> {
+    pub admin: Signer<'info>,
+    #[account(
+        mut,
+        seeds = [b"config", config.feed_id.as_ref()], bump = config.bump,
+        has_one = admin
+    )]
+    pub config: Account<'info, OracleConfig>,
+}
+
+#[derive(Accounts)]
+pub struct ResumeFeed<'info> {
+    pub admin: Signer<'info>,
+    #[account(
+        seeds = [b"config", config.feed_id.as_ref()], bump = config.bump,
+        has_one = admin
+    )]
+    pub config: Account<'info, OracleConfig>,
+    #[account(
+        mut,
+        seeds = [b"feed", config.feed_id.as_ref()], bump = feed.bump,
+        has_one = config
+    )]
+    pub feed: Account<'info, FeedState>,
+}

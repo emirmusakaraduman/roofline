@@ -1,0 +1,12 @@
+{
+  "cluster": "devnet",
+  "multisig": "Pc44JAFCbfX8ScWAkkjmaL3XhpD7nypQfQnQteABwyX",
+  "vault": "AzHKwxiaQuwQAK4Desa2SBfwVsv1S8RDxHrTo7XvFiW7",
+  "threshold": 2,
+  "members": [
+    "viqXmQS4ydzwR1rcxaProeJiUDV33voy7fJQm1sEpw9",
+    "3kdnce22d5y1K6nT7pSv9pqzjwiq11mr4xrbDiMzQJ1G",
+    "EMheDrvGLASjPRz2MPnCCsmCiLDnZ5R8F2tsMp4RCXmK"
+  ],
+  "createTx": "52LhgaGNWcPiWYqtUmnBhUxBdm9nxbbUP8NDyW9fLPqESAfgyKkWNmKFKuFkwTpdE3fyX4KidA5av19Wm9HRBUUB"
+}

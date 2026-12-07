@@ -1,0 +1,10 @@
+{
+  "name": "roofline-publisher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Roofline oracle publisher service. Dependencies are installed from the repo root (npm install).",
+  "scripts": {
+    "start": "ts-node src/index.ts",
+    "loop": "ts-node src/index.ts --loop"
+  }
+}

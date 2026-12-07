@@ -1,0 +1,1064 @@
+{
+  "address": "AVoNFULDAHZiAmpkz9RzkN4ELeeNZU2FoRLR1hBQRsrq",
+  "metadata": {
+    "name": "roofline_oracle",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Roofline M-of-N housing index oracle"
+  },
+  "instructions": [
+    {
+      "name": "cancel_config_change",
+      "discriminator": [
+        222,
+        114,
+        136,
+        167,
+        183,
+        86,
+        61,
+        158
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "execute_config_change",
+      "discriminator": [
+        100,
+        150,
+        198,
+        236,
+        103,
+        241,
+        118,
+        71
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "finalize",
+      "docs": [
+        "Anyone may call. Median -> drop outliers -> need >= threshold agreeing -> final median."
+      ],
+      "discriminator": [
+        171,
+        61,
+        218,
+        56,
+        127,
+        115,
+        12,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "feed",
+            "round"
+          ]
+        },
+        {
+          "name": "feed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              },
+              {
+                "kind": "arg",
+                "path": "period"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "period",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "initialize_feed",
+      "docs": [
+        "Creates the feed. `admin` must sign (a multisig vault in production)."
+      ],
+      "discriminator": [
+        167,
+        251,
+        140,
+        58,
+        66,
+        138,
+        187,
+        95
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "feed_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "feed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "feed_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "feed_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "InitParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "open_round",
+      "docs": [
+        "A registered publisher creates the round account for `period` (no init_if_needed)."
+      ],
+      "discriminator": [
+        66,
+        235,
+        123,
+        240,
+        8,
+        35,
+        185,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "feed"
+          ]
+        },
+        {
+          "name": "feed",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              },
+              {
+                "kind": "arg",
+                "path": "period"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "period",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "propose_config_change",
+      "docs": [
+        "Admin proposes a full replacement publisher set + threshold; executable after the timelock."
+      ],
+      "discriminator": [
+        165,
+        15,
+        231,
+        227,
+        223,
+        229,
+        247,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_publishers",
+          "type": {
+            "vec": "pubkey"
+          }
+        },
+        {
+          "name": "new_threshold",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "resume_feed",
+      "docs": [
+        "Admin (multisig) clears a circuit-breaker halt after human review."
+      ],
+      "discriminator": [
+        119,
+        8,
+        111,
+        179,
+        197,
+        149,
+        167,
+        47
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "feed"
+          ]
+        },
+        {
+          "name": "feed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "submit",
+      "docs": [
+        "One submission per registered publisher per period."
+      ],
+      "discriminator": [
+        88,
+        166,
+        102,
+        181,
+        162,
+        127,
+        170,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "feed",
+            "round"
+          ]
+        },
+        {
+          "name": "feed",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              },
+              {
+                "kind": "arg",
+                "path": "period"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "period",
+          "type": "u32"
+        },
+        {
+          "name": "value",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "FeedState",
+      "discriminator": [
+        171,
+        251,
+        171,
+        20,
+        196,
+        179,
+        72,
+        207
+      ]
+    },
+    {
+      "name": "OracleConfig",
+      "discriminator": [
+        133,
+        196,
+        152,
+        50,
+        27,
+        21,
+        145,
+        254
+      ]
+    },
+    {
+      "name": "Round",
+      "discriminator": [
+        87,
+        127,
+        165,
+        51,
+        73,
+        78,
+        116,
+        174
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "RoundFinalized",
+      "discriminator": [
+        43,
+        187,
+        17,
+        193,
+        36,
+        241,
+        48,
+        82
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotPublisher",
+      "msg": "Signer is not a registered publisher"
+    },
+    {
+      "code": 6001,
+      "name": "AlreadySubmitted",
+      "msg": "Publisher already submitted for this period"
+    },
+    {
+      "code": 6002,
+      "name": "PeriodNotNewer",
+      "msg": "Period must be greater than the last finalized period"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidPeriod",
+      "msg": "Period is not a valid YYYYMM value"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidValue",
+      "msg": "Value is zero or above the sanity bound"
+    },
+    {
+      "code": 6005,
+      "name": "RoundFinalized",
+      "msg": "Round is already finalized"
+    },
+    {
+      "code": 6006,
+      "name": "RoundFull",
+      "msg": "Round already holds the maximum number of submissions"
+    },
+    {
+      "code": 6007,
+      "name": "NotEnoughSubmissions",
+      "msg": "Fewer than threshold submissions"
+    },
+    {
+      "code": 6008,
+      "name": "NotEnoughAgreement",
+      "msg": "Fewer than threshold submissions agree within the allowed deviation"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidPublisherSet",
+      "msg": "Invalid publisher set (size, duplicates or zero key)"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidThreshold",
+      "msg": "Invalid threshold (must be a strict majority of the publisher set)"
+    },
+    {
+      "code": 6011,
+      "name": "InvalidParam",
+      "msg": "Invalid parameter"
+    },
+    {
+      "code": 6012,
+      "name": "ChangeAlreadyPending",
+      "msg": "A config change is already pending"
+    },
+    {
+      "code": 6013,
+      "name": "NoPendingChange",
+      "msg": "No config change is pending"
+    },
+    {
+      "code": 6014,
+      "name": "TimelockNotElapsed",
+      "msg": "Timelock has not elapsed"
+    },
+    {
+      "code": 6015,
+      "name": "FeedNotHalted",
+      "msg": "Feed is not halted"
+    },
+    {
+      "code": 6016,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "FeedState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "config",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "value",
+            "docs": [
+              "Last finalized value, 1e6 fixed point."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "period",
+            "docs": [
+              "Last finalized period (YYYYMM). 0 = never finalized."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "published_ts",
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "docs": [
+              "Stored status: Active or Halted. `Stale` is derived at read time (see `view`)."
+            ],
+            "type": {
+              "defined": {
+                "name": "FeedStatus"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeedStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Active"
+          },
+          {
+            "name": "Stale"
+          },
+          {
+            "name": "Halted"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "publishers",
+            "type": {
+              "vec": "pubkey"
+            }
+          },
+          {
+            "name": "threshold",
+            "type": "u8"
+          },
+          {
+            "name": "max_round_deviation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_period_change_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_staleness_secs",
+            "type": "i64"
+          },
+          {
+            "name": "timelock_secs",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OracleConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "admin",
+            "docs": [
+              "Multisig authority (e.g. a Squads vault PDA) that must sign admin instructions."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "publishers",
+            "type": {
+              "vec": "pubkey"
+            }
+          },
+          {
+            "name": "threshold",
+            "type": "u8"
+          },
+          {
+            "name": "max_round_deviation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_period_change_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_staleness_secs",
+            "type": "i64"
+          },
+          {
+            "name": "timelock_secs",
+            "type": "i64"
+          },
+          {
+            "name": "pending",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "PendingChange"
+                }
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PendingChange",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "publishers",
+            "type": {
+              "vec": "pubkey"
+            }
+          },
+          {
+            "name": "threshold",
+            "type": "u8"
+          },
+          {
+            "name": "eta",
+            "docs": [
+              "Earliest unix timestamp at which the change may be executed."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Round",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "config",
+            "type": "pubkey"
+          },
+          {
+            "name": "period",
+            "type": "u32"
+          },
+          {
+            "name": "submitters",
+            "type": {
+              "vec": "pubkey"
+            }
+          },
+          {
+            "name": "values",
+            "type": {
+              "vec": "u64"
+            }
+          },
+          {
+            "name": "finalized",
+            "type": "bool"
+          },
+          {
+            "name": "median",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundFinalized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "type": "u32"
+          },
+          {
+            "name": "value",
+            "type": "u64"
+          },
+          {
+            "name": "accepted",
+            "type": "u8"
+          },
+          {
+            "name": "halted",
+            "type": "bool"
+          }
+        ]
+      }
+    }
+  ]
+}

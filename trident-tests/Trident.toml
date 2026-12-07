@@ -1,0 +1,8 @@
+[fuzz.metrics]
+enabled = true
+
+
+[[fuzz.programs]]
+address = "8oTayAzX6HyDjVDkQZjsTCYSM7zJj2eJ3fF9reB9ue8i"
+program = "../target/deploy/roofline_perp.so"
+ 

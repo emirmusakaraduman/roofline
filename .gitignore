@@ -1,0 +1,15 @@
+target/
+node_modules/
+.anchor/
+.next/
+dist/
+test-ledger/
+.env
+.env.*
+!.env.example
+!.env.local.example
+keys/
+*.keypair.json
+*-keypair.json
+*.pem
+*.tsbuildinfo

@@ -1,0 +1,29 @@
+{
+  "name": "roofline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Onchain housing index perps on Solana devnet (unaudited, devnet only)",
+  "scripts": {
+    "create-mint": "ts-node scripts/create-test-mint.ts",
+    "init-feed": "ts-node scripts/init-feed.ts",
+    "publisher": "ts-node publisher/src/index.ts",
+    "test:publisher": "node --require ts-node/register --test publisher/test/*.test.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/spl-token": "^0.4.9",
+    "@solana/web3.js": "^1.98.0",
+    "@sqds/multisig": "^2.1.4",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/chai": "^4.3.0",
+    "@types/mocha": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "chai": "^4.3.4",
+    "mocha": "^10.0.0",
+    "ts-mocha": "^10.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.0"
+  }
+}

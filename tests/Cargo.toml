@@ -1,0 +1,32 @@
+# Integration tests (LiteSVM). Separate workspace so the SBF build never resolves these dev-only deps.
+[package]
+name = "roofline_tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[[test]]
+name = "oracle"
+path = "oracle.rs"
+
+[[test]]
+name = "perp"
+path = "perp.rs"
+
+[dependencies]
+anchor-lang = "0.32.1"
+roofline_oracle = { path = "../programs/roofline_oracle", features = ["no-entrypoint"] }
+roofline_perp = { path = "../programs/roofline_perp", features = ["no-entrypoint"] }
+anchor-spl = "0.32.1"
+litesvm = "0.7"
+solana-sdk = "2.3"
+
+[[test]]
+name = "poc_oracle"
+path = "poc_oracle.rs"
+
+[[test]]
+name = "poc_perp"
+path = "poc_perp.rs"
