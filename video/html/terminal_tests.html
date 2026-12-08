@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><style>
+*{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;background:#0b0f14;color:#e6edf3;font-family:'Segoe UI',Arial,sans-serif;display:flex;flex-direction:column;padding:70px 100px}
+h1{font-size:54px;margin:0 0 10px;letter-spacing:.5px}h2{font-size:30px;color:#8b98a5;font-weight:400;margin:0 0 40px}
+.g{color:#2ee59d}.r{color:#ff6b81}.m{color:#8b98a5}
+.term{background:#05080b;border:1px solid #1f2a35;border-radius:14px;padding:36px 44px;font-family:Consolas,'Cascadia Mono',monospace;font-size:27px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.box{border:2px solid #25323f;border-radius:16px;padding:22px 28px;background:#111821;font-size:28px;text-align:center}
+.box b{display:block;font-size:32px;margin-bottom:6px}.box span{color:#8b98a5;font-size:23px}
+.row{display:flex;gap:40px;align-items:center;justify-content:center}.arrow{font-size:46px;color:#2ee59d}
+.tag{display:inline-block;border:1px solid #2ee59d;color:#2ee59d;border-radius:999px;padding:6px 18px;font-size:22px}
+</style><h1>Tests: <span class=g>negative test for every attack class</span></h1>
+<h2>38 oracle + 16 perp integration tests (LiteSVM) &middot; 8 + 24 unit tests &middot; Trident fuzz 10+ min, no invariant violation</h2>
+<div class=term style="font-size:25px"><span class=g>ok</span>  neg_non_publisher_cannot_submit
+<span class=g>ok</span>  neg_fake_oracle_accounts
+<span class=g>ok</span>  neg_fake_mint_and_fake_vault
+<span class=g>ok</span>  neg_cannot_trade_or_withdraw_with_another_users_position
+<span class=g>ok</span>  neg_stale_oracle_blocks_increase_but_allows_reduce_and_close
+<span class=g>ok</span>  neg_duplicate_submission
+<span class=g>ok</span>  neg_finalize_below_threshold
+<span class=g>ok</span>  timelock_blocks_early_execution_then_applies
+<span class=g>ok</span>  neg_pause_blocks_everything_until_unpaused
+<span class=g>ok</span>  neg_lp_cooldown_cannot_be_bypassed_by_transferring_lp_tokens</div>
+<p style="font-size:26px;color:#8b98a5;margin-top:30px">Raw logs are committed under audit/logs/</p>

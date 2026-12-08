@@ -16,3 +16,8 @@ keys/
 *.log
 .faucet-state.json
 !audit/logs/*.log
+video/.tools/
+video/segments/
+video/*.mp4
+video/keeper_out.txt
+video/audio_tts/

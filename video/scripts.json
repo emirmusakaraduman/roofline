@@ -1,0 +1,72 @@
+{
+  "pitch": {
+    "title": "Roofline - Pitch",
+    "scenes": [
+      {
+        "id": "p1",
+        "image": "app_home.png",
+        "text": "Your home is probably the biggest asset you own, and there is no simple way to protect its value. On Solana there is not even a price feed for housing. Roofline fixes that."
+      },
+      {
+        "id": "p2",
+        "image": "app_home.png",
+        "text": "Roofline is a perpetual futures market on the Case-Shiller New York home price index. If you own a home, you open a short and you are hedged against a local price drop. If you are saving for a home, you open a long and you track the market you cannot enter yet."
+      },
+      {
+        "id": "p3",
+        "image": "app_home.png",
+        "text": "There is no order book. A liquidity vault is the counterparty. The mark price moves with the market imbalance, and funding keeps it anchored to the real index."
+      },
+      {
+        "id": "p4",
+        "image": "app_oracle.png",
+        "text": "The index itself comes from our own oracle. Three independent publishers each pull the data with their own keys. When two of them agree, the value is finalized on chain. A circuit breaker halts the feed if the index jumps too far."
+      },
+      {
+        "id": "p5",
+        "image": "app_liquidity.png",
+        "text": "Anyone can provide liquidity and earn from trading fees, with a cooldown that protects the pool around index updates."
+      },
+      {
+        "id": "p6",
+        "image": "outro_card.png",
+        "text": "Everything is open source, with a live demo on devnet. Roofline is unaudited and devnet only, no real money. Try it with the faucet, and let us know what you think. Thank you."
+      }
+    ]
+  },
+  "technical": {
+    "title": "Roofline - Technical",
+    "scenes": [
+      {
+        "id": "t1",
+        "image": "arch.png",
+        "text": "Here is the architecture. Two Anchor programs: an M-of-N oracle and the perp market with its liquidity vault. A publisher service feeds the oracle, a keeper bot handles liquidations, and a Next.js app sits on top."
+      },
+      {
+        "id": "t2",
+        "image": "app_oracle.png",
+        "text": "The oracle takes the median of the publisher submissions, drops outliers beyond fifty basis points, and trips a circuit breaker at five percent. The perp program only reads a small oracle view, so Pyth or RedStone could replace it with a single module change."
+      },
+      {
+        "id": "t3",
+        "image": "terminal_keeper.png",
+        "text": "This is the keeper. It scans open positions, filters them by margin health, and simulates the liquidate instruction against the deployed program. It only sends a transaction that would actually succeed. On devnet the index updates monthly, so a live liquidation has not happened yet. The scan and simulation path is verified against the real program."
+      },
+      {
+        "id": "t4",
+        "image": "terminal_tests.png",
+        "text": "Testing: thirty eight oracle and sixteen perp integration tests on LiteSVM, with a negative test for each attack class. That includes wrong signer, fake oracle, fake mint, another user's position, stale or halted oracle, and paused market. Trident fuzzing ran for over ten minutes with no invariant violation."
+      },
+      {
+        "id": "t5",
+        "image": "terminal_audit.png",
+        "text": "We ran five internal review rounds and tracked every finding in the audit file. This week we found that the liquidity cooldown could be bypassed by transferring LP tokens. We fixed it by capping withdrawals to shares credited on the wallet's own position, and added a regression test."
+      },
+      {
+        "id": "t6",
+        "image": "outro_card.png",
+        "text": "Admin and upgrade authority sit behind a Squads two-of-three multisig. This is an internal review, not a professional audit, so Roofline stays devnet only. Thank you."
+      }
+    ]
+  }
+}

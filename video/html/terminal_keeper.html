@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><style>
+*{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;background:#0b0f14;color:#e6edf3;font-family:'Segoe UI',Arial,sans-serif;display:flex;flex-direction:column;padding:70px 100px}
+h1{font-size:54px;margin:0 0 10px;letter-spacing:.5px}h2{font-size:30px;color:#8b98a5;font-weight:400;margin:0 0 40px}
+.g{color:#2ee59d}.r{color:#ff6b81}.m{color:#8b98a5}
+.term{background:#05080b;border:1px solid #1f2a35;border-radius:14px;padding:36px 44px;font-family:Consolas,'Cascadia Mono',monospace;font-size:27px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.box{border:2px solid #25323f;border-radius:16px;padding:22px 28px;background:#111821;font-size:28px;text-align:center}
+.box b{display:block;font-size:32px;margin-bottom:6px}.box span{color:#8b98a5;font-size:23px}
+.row{display:flex;gap:40px;align-items:center;justify-content:center}.arrow{font-size:46px;color:#2ee59d}
+.tag{display:inline-block;border:1px solid #2ee59d;color:#2ee59d;border-radius:999px;padding:6px 18px;font-size:22px}
+</style><h1>Liquidation <span class=g>keeper</span></h1><h2>$ npm run keeper -- --once --dry-run &nbsp;&nbsp;then&nbsp;&nbsp; --aggressive (simulate every open position)</h2>
+<div class=term>2026-12-08T16:21:33.010Z keeper G52YQKdJNcWPfDSAqLwuGEBmU9RJxWPJq71cgcn8edqd market 9nLiMacRE7yar2TUwg7sSC4JYa3ifLPHp51WcUauijzR (dry-run)
+2026-12-08T16:21:33.737Z oracle=active index=351779522 open=1 simulated=0 liquidated=0 would=0 healthy=0 skipped=0 failed=0
+2026-12-08T16:21:37.483Z oracle=active index=351779522 open=1 simulated=1 liquidated=0 would=0 healthy=1 skipped=0 failed=0</div>
+<p style="font-size:30px;margin-top:40px;color:#c9d4de">Scans positions &rarr; filters by margin health &rarr; simulates <span class=g>liquidate</span> on the deployed program &rarr; sends only if it would succeed.</p>
+<p style="font-size:26px;color:#8b98a5">healthy=1: the open position is above maintenance margin, so the on-chain simulation refuses it (NotLiquidatable).</p>
