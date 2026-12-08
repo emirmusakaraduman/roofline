@@ -90,48 +90,39 @@ Roofline tracks the **S&P CoreLogic Case-Shiller New York metro index** (FRED se
 ## Architecture
 
 ```mermaid
-flowchart LR
-  subgraph SRC["Data sources"]
-    FRED[("FRED NYXRSA<br/>monthly, ~2 month lag")]
-    TCMB[("TCMB EVDS<br/>optional alt source")]
-  end
+flowchart TB
+  FRED[("FRED NYXRSA<br/>monthly, ~2 month lag<br/>(TCMB EVDS optional)")]
 
-  subgraph PUB["publisher/ (3 independent services)"]
-    P1["Publisher 1<br/>own key + own keypair"]
+  subgraph PUB["publisher/ - 3 independent services"]
+    direction LR
+    P1["Publisher 1"]
     P2["Publisher 2"]
     P3["Publisher 3"]
   end
 
   subgraph CHAIN["Solana devnet"]
-    O["roofline_oracle<br/>M-of-N median, breaker, timelock"]
-    M["roofline_perp<br/>Market, Positions, pricing, funding"]
-    V[("Vault<br/>USDC collateral + LP assets")]
-    LPM[("LP share mint")]
-    SQ["Squads 2-of-3 multisig<br/>admin + upgrade authority"]
-  end
-
-  subgraph USERS["Users"]
-    T["Trader"]
-    L["Liquidity provider"]
-    K["keeper/<br/>liquidation bot"]
+    direction TB
+    O["roofline_oracle<br/>2-of-3 median, breaker, timelock"]
+    M["roofline_perp<br/>market, positions, pricing, funding"]
+    V[("Vault + LP share mint")]
+    O -->|"OracleView"| M
+    M --- V
   end
 
   UI["app/ Next.js<br/>Trade, Liquidity, Oracle"]
-  F["/api/faucet<br/>mint authority server-side"]
+  K["keeper/<br/>liquidation bot"]
+  U["Traders and LPs<br/>Phantom, Solflare"]
+  FA["/api/faucet<br/>mint authority stays server-side"]
+  SQ["Squads 2-of-3 multisig<br/>admin + upgrade authority"]
 
-  FRED --> P1 & P2 & P3
-  TCMB -.-> P1
-  P1 & P2 & P3 -->|"submit, finalize"| O
-  O -->|"OracleView: value, period, ts, status"| M
-  M --- V
-  M --- LPM
-  T & L --> UI
-  UI -->|"instructions"| M
-  UI -->|"reads"| O
-  UI --> F
+  FRED --> PUB
+  PUB -->|"submit, finalize"| O
+  U --> UI
+  UI -->|"trade, deposit, LP"| M
+  UI -->|"read feed"| O
+  UI --> FA
   K -->|"liquidate"| M
-  SQ -.->|"controls"| O
-  SQ -.->|"controls"| M
+  SQ -.->|"controls"| CHAIN
 ```
 
 The perp program depends on the oracle only through a narrow interface, `OracleView { value, period, published_ts, status }`. Replacing the oracle with Pyth, RedStone or another source later is a single-module change.
