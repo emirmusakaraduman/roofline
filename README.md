@@ -5,6 +5,7 @@
 ![Network](https://img.shields.io/badge/network-Solana%20devnet-9945FF)
 ![Anchor](https://img.shields.io/badge/Anchor-0.32-blue)
 ![Status](https://img.shields.io/badge/status-unaudited-red)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 > **Unaudited. Devnet only. Not real money.**
 > The code passed several rounds of *internal* review (see [`audit/AUDIT.md`](audit/AUDIT.md)). It has **not** been reviewed by an independent security firm. Do not deploy to mainnet or use real funds.
@@ -279,6 +280,12 @@ config/                    Public devnet addresses
 - **Backfilling.** If the chain falls more than a month behind, months must be finalized in order; the publisher only fetches the source's latest month.
 - **Faucet is for local/devnet demos.** It rate-limits per wallet and globally, mints only the test token, and should not be deployed anywhere that exposes a real mint authority.
 - **Pause is blunt.** `paused` also stops exits; acceptable on devnet with a multisig admin, not for mainnet.
+
+---
+
+## License
+
+[MIT](LICENSE). The software is provided as is, without warranty. It is unaudited and intended for devnet use only.
 
 ---
 
