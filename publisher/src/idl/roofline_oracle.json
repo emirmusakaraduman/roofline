@@ -543,6 +543,87 @@
       "args": []
     },
     {
+      "name": "skip_period",
+      "docs": [
+        "V-04: liveness escape. If the feed is stale (no finalize for `max_staleness_secs`), the admin multisig may",
+        "advance the last finalized period to `skip_to` so publishers can resume from the month after it. The value",
+        "is kept (and still reads Stale until a new finalize); a large jump then trips the breaker as usual."
+      ],
+      "discriminator": [
+        80,
+        253,
+        102,
+        234,
+        47,
+        167,
+        110,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "feed"
+          ]
+        },
+        {
+          "name": "feed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "skip_to",
+          "type": "u32"
+        }
+      ]
+    },
+    {
       "name": "submit",
       "docs": [
         "One submission per registered publisher per period."
@@ -916,6 +997,16 @@
       "code": 6019,
       "name": "NoSubmission",
       "msg": "Publisher has not submitted to this round yet"
+    },
+    {
+      "code": 6020,
+      "name": "FeedNotStale",
+      "msg": "Feed is not stale: skipping a period is only allowed for a stuck feed"
+    },
+    {
+      "code": 6021,
+      "name": "InvalidSkip",
+      "msg": "Invalid skip target (must skip at least one month, and not be in the future)"
     }
   ],
   "types": [

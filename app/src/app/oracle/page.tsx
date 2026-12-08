@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
+import { Activity, ShieldCheck } from "lucide-react";
 import { useRoofline } from "@/lib/useRoofline";
 import { pda, programs } from "@/lib/chain";
 import { explorerAddr, KEYS } from "@/lib/config";
@@ -32,7 +33,8 @@ export default function OraclePage() {
 
   return (
     <>
-      <h1>Oracle</h1>
+      <span className="eyebrow">Veri bütünlüğü</span>
+      <h1>Oracle izleme</h1>
       <p className="sub">Endeks değeri tek bir kaynağa güvenmez: bağımsız yayıncılar ayrı anahtarlarla değer gönderir; yeterli sayıda (M-of-N) yayıncı uyuşunca medyan kesinleşir. Piyasa yalnızca bu kesinleşmiş değeri okur.</p>
 
       <div className="ribbon">
@@ -45,7 +47,7 @@ export default function OraclePage() {
 
       <div className="grid g-2">
         <div className="panel">
-          <h2>Bayatlık (staleness)</h2>
+          <div className="section-heading"><div className="heading-title"><span className="heading-icon"><Activity size={19} /></span><h2>Bayatlık (staleness)</h2></div></div>
           <div className="k">Son güncellemeden bu yana {dur(age)} · sınır {dur(o.maxStalenessSecs)}</div>
           <div className="gauge" style={{ margin: "8px 0 12px" }}><div style={{ width: `${frac * 100}%`, background: frac > 0.8 ? "var(--warn)" : "var(--long)" }} /></div>
           <p className="hint">Sınır aşılırsa feed &quot;Bayat&quot; okunur: piyasada yeni pozisyon açılamaz ve büyütülemez; yalnızca azaltma ve kapatma çalışır. Tek dönemde değişim %{o.maxPeriodChangeBps / 100}&apos;i aşarsa devre kesici feed&apos;i durdurur ve yalnızca admin (çoklu imza) açabilir.</p>
@@ -59,7 +61,7 @@ export default function OraclePage() {
         </div>
 
         <div className="panel">
-          <h2>Yayıncılar ve gönderimler · {periodLabel(o.period)}</h2>
+          <div className="section-heading"><div className="heading-title"><span className="heading-icon"><ShieldCheck size={19} /></span><h2>Yayıncılar ve gönderimler · {periodLabel(o.period)}</h2></div></div>
           <table>
             <thead><tr><th>Yayıncı</th><th>Gönderim</th><th>Durum</th></tr></thead>
             <tbody>

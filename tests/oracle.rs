@@ -707,3 +707,49 @@ fn v02_finalize_cannot_skip_a_month() {
     e.fill(P2, &[301_000_000, 301_000_000, 301_000_000]);
     e.finalize(P2).unwrap();
 }
+
+// ------------------------------------------------- V-04 skip_period (fourth review)
+
+impl Env {
+    fn skip(&mut self, who: &Keypair, skip_to: u32) -> Result<(), String> {
+        let ix = Instruction {
+            program_id: roofline_oracle::ID,
+            accounts: roofline_oracle::accounts::ResumeFeed {
+                admin: who.pubkey(),
+                config: self.config,
+                feed: self.feed,
+            }
+            .to_account_metas(None),
+            data: roofline_oracle::instruction::SkipPeriod { skip_to }.data(),
+        };
+        self.send(ix, who, &[])
+    }
+}
+
+#[test]
+fn v04_admin_can_skip_a_stuck_stale_feed() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000, 300_000_000]);
+    e.finalize(P1).unwrap();
+    let admin = e.admin.insecure_clone();
+    // fresh feed: not allowed
+    expect_err(e.skip(&admin, 202612), "FeedNotStale");
+    e.warp(75 * DAY + 1);
+    // wrong caller, too-low target, future target
+    let p0 = e.pubs[0].insecure_clone();
+    expect_err(e.skip(&p0, 202612), "ConstraintHasOne");
+    expect_err(e.skip(&admin, P1), "InvalidSkip");
+    expect_err(e.skip(&admin, 209912), "PeriodInFuture");
+    e.skip(&admin, 202612).unwrap();
+    assert_eq!(e.feed_state().period, 202612);
+    assert_eq!(e.feed_state().pending_since, 0);
+    // old periods are dead, the month after the target is next
+    expect_err(e.open(&p0, 202611), "PeriodNotNewer");
+    e.open(&p0, 202701).unwrap();
+    e.submit(&p0, 202701, 300_500_000).unwrap();
+    let (p1, p2) = (e.pubs[1].insecure_clone(), e.pubs[2].insecure_clone());
+    e.submit(&p1, 202701, 300_500_000).unwrap();
+    e.submit(&p2, 202701, 300_500_000).unwrap();
+    e.finalize(202701).unwrap();
+    assert_eq!(e.feed_state().period, 202701);
+}

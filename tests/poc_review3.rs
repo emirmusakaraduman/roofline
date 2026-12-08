@@ -591,8 +591,8 @@ fn poc_n03_thin_pool_clips_winner_profit() {
     e.deposit(&t, 1_000 * USDC).unwrap();
     expect_err(e.trade(&t, 5 * ONE), "PoolInsufficient"); // FIXED (N-03): pool must back the larger side
     let lp2 = e.user(1_000 * USDC);
-    e.lp_deposit(&lp2, 200 * USDC).unwrap();
-    e.trade(&t, 5 * ONE).unwrap(); // pool now covers 10% of 1750
+    e.lp_deposit(&lp2, 400 * USDC).unwrap();
+    e.trade(&t, 5 * ONE).unwrap(); // pool now covers 20% of 1750 (V-03)
     let c0 = collateral_of(&e, &t);
     let up = IDX * 104 / 100;
     e.set_oracle(up, PERIOD, e.now(), FeedStatus::Active);

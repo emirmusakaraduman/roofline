@@ -14,7 +14,7 @@ fn add_u64(a: u64, b: u64) -> Result<u64> {
 }
 
 /// Minimum pool cover of the larger OI side, in bps of its notional (N-03).
-pub const POOL_COVER_BPS: u16 = 1_000;
+pub const POOL_COVER_BPS: u16 = 2_000; // V-03: 20% (was 10%): survives a 20% re-price after a breaker resume
 
 pub fn skew(m: &Market) -> i128 {
     m.long_oi as i128 - m.short_oi as i128
@@ -27,6 +27,8 @@ pub fn validate_params(p: &MarketParams) -> Result<()> {
         && p.skew_scale <= MAX_SIZE_PARAM
         && p.max_oi > 0
         && p.max_oi <= MAX_SIZE_PARAM
+        // V-07: |skew| <= max_oi after reduces/liquidations, so max_oi*2 <= skew_scale keeps fill_price defined
+        && (p.max_oi as u128) * 2 <= p.skew_scale as u128
         && p.max_skew > 0
         && p.max_skew <= p.max_oi
         // keeps the fill-price factor within [0.5, 1.5]
@@ -825,6 +827,9 @@ mod tests {
         assert!(validate_params(&b).is_err());
         let mut b = good.clone();
         b.max_skew = b.skew_scale; // premium could reach 100%
+        assert!(validate_params(&b).is_err());
+        let mut b = good.clone();
+        b.max_oi = b.skew_scale / 2 + 1; // V-07: |skew| can reach max_oi after reduces
         assert!(validate_params(&b).is_err());
         let mut b = good.clone();
         b.skew_scale = u64::MAX;

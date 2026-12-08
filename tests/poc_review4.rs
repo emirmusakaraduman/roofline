@@ -652,11 +652,11 @@ fn poc_v03_winner_blocked_after_lp_drain() {
     e.lp_withdraw(&lp, lo).unwrap();
     let m = e.market_state();
     println!("V-03: LP withdrew {} of {} shares; lp_assets left = {}", lo, lp_shares, m.lp_assets);
-    // winner can no longer close in full
-    let r = e.close(&w);
-    println!("V-03: winner close -> {:?}", r.as_ref().err().map(|s| s.lines().next().unwrap_or("").to_string()));
-    expect_err(r, "PoolInsufficient");
-    // loser is healthy -> cannot be liquidated either
+    // FIXED (V-03): the LP could only drain to the 20% gross cover, which still pays a +20% re-price in full
+    let before = collateral_of(&e, &w);
+    e.close(&w).expect("winner closes in full: pool cover now 20%");
+    assert!(collateral_of(&e, &w) > before + 300 * USDC);
+    // loser is healthy -> not liquidatable, but also no longer blocks anyone
     expect_err(e.liquidate(&lp, &s), "NotLiquidatable");
     e.assert_solvent(&[&w, &s]);
 }

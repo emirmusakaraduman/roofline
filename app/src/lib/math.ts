@@ -7,8 +7,8 @@ export const INDEX_DIV = 1_000n;
 export const INDEX_SCALE = 1_000_000_000_000n;
 export const RATIO_SCALE = 1_000_000_000n;
 const DAY = 86_400n;
-/** Havuz örtüsü: büyük tarafın notional'ının %10'u (engine.rs POOL_COVER_BPS, N-03). */
-export const POOL_COVER_BPS = 1_000n;
+/** Havuz örtüsü: büyük tarafın notional'ının %20'u (engine.rs POOL_COVER_BPS, N-03). */
+export const POOL_COVER_BPS = 2_000n;
 
 export interface MarketState {
   skewScale: bigint; maxFundingVelocityDaily: bigint; maxFundingRateDaily: bigint;
@@ -165,7 +165,7 @@ export function poolValueForWithdraw(m: MarketState, price: bigint): bigint {
   const v = m.lpAssets - o - payable;
   return v > 0n ? v : 0n;
 }
-/** LP çıkışında korunması gereken asgari havuz: skew rezervi ile %10 brüt örtünün büyüğü. */
+/** LP çıkışında korunması gereken asgari havuz: skew rezervi ile %20 brüt örtünün büyüğü. */
 export function lpMinReserve(m: MarketState, price: bigint): bigint {
   const reserve = bpsUp(notionalUp(abs(skewOf(m)), price), m.lpReserveBps);
   const cover = bpsUp(notionalUp(m.longOi > m.shortOi ? m.longOi : m.shortOi, price), POOL_COVER_BPS);

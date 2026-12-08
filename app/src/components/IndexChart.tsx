@@ -39,20 +39,20 @@ export default function IndexChart({ onchain, mark, periodLabelText }: { onchain
         onMouseLeave={() => setHover(null)}>
         <defs>
           <pattern id="shingle" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-            <line x1="0" y1="0" x2="0" y2="6" stroke="#f3b94e" strokeOpacity=".16" strokeWidth="1.2" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#20c88a" strokeOpacity=".16" strokeWidth="1.2" />
           </pattern>
-          <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3b94e" stopOpacity=".16" /><stop offset="1" stopColor="#f3b94e" stopOpacity="0" /></linearGradient>
+          <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#20c88a" stopOpacity=".16" /><stop offset="1" stopColor="#20c88a" stopOpacity="0" /></linearGradient>
         </defs>
         {ticks.map((t, i) => (
-          <g key={i}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#223349" strokeDasharray="2 4" /><text x={W - R + 6} y={y(t) + 4}>{t.toFixed(0)}</text></g>
+          <g key={i}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#293238" strokeDasharray="2 4" /><text x={W - R + 6} y={y(t) + 4}>{t.toFixed(0)}</text></g>
         ))}
         <path d={area} fill="url(#fade)" /><path d={area} fill="url(#shingle)" />
-        <path d={line} fill="none" stroke="#f3b94e" strokeWidth="1.8" strokeLinejoin="miter" />
+        <path d={line} fill="none" stroke="#20c88a" strokeWidth="1.8" strokeLinejoin="miter" />
         {mark !== null && <g><line x1={L} x2={W - R} y1={y(mark)} y2={y(mark)} stroke="#dbe5f0" strokeOpacity=".5" strokeDasharray="5 4" /><text x={W - R + 6} y={y(mark) + 4} style={{ fill: "#dbe5f0" }}>mark</text></g>}
-        {onchain !== null && <g><circle cx={x(data.length - 1)} cy={y(onchain)} r="5" fill="#0c1420" stroke="#f3b94e" strokeWidth="2" /></g>}
+        {onchain !== null && <g><circle cx={x(data.length - 1)} cy={y(onchain)} r="5" fill="#090d10" stroke="#20c88a" strokeWidth="2" /></g>}
         <text x={L} y={H - 8}>{data[0].date.slice(0, 7)}</text>
         <text x={W - R} y={H - 8} textAnchor="end">{data[data.length - 1].date.slice(0, 7)}</text>
-        {hp && hover !== null && <g><line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#8196ad" strokeOpacity=".5" /><circle cx={x(hover)} cy={y(hp.value)} r="3.5" fill="#f3b94e" /></g>}
+        {hp && hover !== null && <g><line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#89949e" strokeOpacity=".5" /><circle cx={x(hover)} cy={y(hp.value)} r="3.5" fill="#20c88a" /></g>}
       </svg>
       <div className="hint num" style={{ display: "flex", justifyContent: "space-between" }}>
         <span>{hp ? `${hp.date.slice(0, 7)} · ${hp.value.toFixed(2)}` : "Geçmiş: FRED NYXRSA (bilgi amaçlı)"}</span>

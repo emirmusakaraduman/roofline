@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useConnection } from "@solana/wallet-adapter-react";
+import { Activity, ArrowDownRight, ArrowUpRight, House, Wallet } from "lucide-react";
 import WalletButton from "@/components/WalletButton";
 import IndexChart from "@/components/IndexChart";
 import { useRoofline } from "@/lib/useRoofline";
@@ -81,8 +82,14 @@ export default function TradePage() {
 
   return (
     <>
-      <h1>Konut endeksi · New York</h1>
-      <p className="sub">Case-Shiller New York konut fiyat endeksine bağlı süresiz piyasa. Karşı taraf bir likidite havuzudur; order book yoktur. Endeks aylıktır ve ~2 ay gecikmelidir: fiyat gün içinde piyasa dengesizliğiyle (skew) oluşur.</p>
+      <section className="market-strip panel">
+        <div className="market-name"><div className="city-icon"><House size={29} /></div><div><h1>New York konut perpetual</h1><p>NY Metro · Case-Shiller, aylık endeks · ~2 ay gecikmeli</p></div></div>
+        <div className="stat"><span>Endeks · {periodLabel(snap.oracle.period)}</span><strong>{price(index, 2)}</strong><small>Zincirdeki son dönem</small></div>
+        <div className="stat"><span>Mark fiyat</span><strong>{price(mark, 2)}</strong><small className={mark >= index ? "positive" : "negative"}>{index > 0n ? `${mark >= index ? "+" : ""}${fmt6(((mark - index) * 10_000n) / index * 100n, 2)}% skew primi` : ""}</small></div>
+        <div className="stat"><span>Funding / gün</span><strong className={rate > 0n ? "positive" : rate < 0n ? "negative" : ""}>{fmt6(dailyRate6(rate) * 100n, 3)}%</strong><small>{rate > 0n ? "long öder" : rate < 0n ? "short öder" : "—"}</small></div>
+        <div className="stat"><span>Long / Short OI</span><strong>{fmt6(m.longOi, 0)} / {fmt6(m.shortOi, 0)}</strong><small>endeks birimi</small></div>
+        <div className="stat"><span>Skew</span><strong className={skewOf(m) > 0n ? "positive" : skewOf(m) < 0n ? "negative" : ""}>{fmt6(skewOf(m), 1)}</strong><small>birim</small></div>
+      </section>
 
       <div className="grid g-2" style={{ marginBottom: 16 }}>
         <button className={`scen s ${dir === "short" ? "on" : ""}`} onClick={() => scenario("short")}>
@@ -97,23 +104,15 @@ export default function TradePage() {
         </button>
       </div>
 
-      <div className="ribbon">
-        <div><div className="k">Endeks (zincir) · {periodLabel(snap.oracle.period)}</div><div className="v num amber">{price(index, 2)}</div></div>
-        <div><div className="k">Mark fiyat</div><div className="v num">{price(mark, 2)}<small className={mark >= index ? "long" : "short"}>{index > 0n ? `${mark >= index ? "+" : ""}${fmt6(((mark - index) * 10_000n) / index * 100n, 2)}%` : ""}</small></div></div>
-        <div><div className="k">Funding / gün</div><div className={`v num ${rate > 0n ? "long" : rate < 0n ? "short" : ""}`}>{fmt6(dailyRate6(rate) * 100n, 3)}%<small>{rate > 0n ? "long öder" : rate < 0n ? "short öder" : ""}</small></div></div>
-        <div><div className="k">Long / Short OI</div><div className="v num">{fmt6(m.longOi, 0)}<small>/</small>{fmt6(m.shortOi, 0)}</div></div>
-        <div><div className="k">Skew</div><div className={`v num ${skewOf(m) > 0n ? "long" : skewOf(m) < 0n ? "short" : ""}`}>{fmt6(skewOf(m), 1)}<small>birim</small></div></div>
-      </div>
-
       <div className="grid g-trade">
         <div className="grid">
           <div className="panel">
-            <h2>Endeks geçmişi</h2>
+            <div className="section-heading"><div className="heading-title"><span className="heading-icon"><Activity size={19} /></span><h2>Endeks geçmişi ve mark fiyat</h2></div></div>
             <IndexChart onchain={Number(index) / 1e6} mark={Number(mark) / 1e6} periodLabelText={periodLabel(snap.oracle.period)} />
           </div>
 
           <div className="panel">
-            <h2>Pozisyonum</h2>
+            <div className="section-heading"><div className="heading-title"><span className="heading-icon neutral"><Wallet size={18} /></span><h2>Pozisyonum</h2></div></div>
             {!publicKey ? (
               <div className="empty">Pozisyonunuzu görmek için cüzdanı bağlayın. <div style={{ marginTop: 12 }}><WalletButton>Cüzdan bağla</WalletButton></div></div>
             ) : !pos ? (
@@ -153,10 +152,10 @@ export default function TradePage() {
         </div>
 
         <aside className="panel" aria-label="Emir formu">
-          <h2>Emir</h2>
+          
           <div className="seg" role="group" aria-label="Yön">
-            <button className={`l ${dir === "long" ? "on" : ""}`} onClick={() => setDir("long")}>Long</button>
-            <button className={`s ${dir === "short" ? "on" : ""}`} onClick={() => setDir("short")}>Short</button>
+            <button className={`l ${dir === "long" ? "on" : ""}`} onClick={() => setDir("long")}><ArrowUpRight size={20} /> Long</button>
+            <button className={`s ${dir === "short" ? "on" : ""}`} onClick={() => setDir("short")}><ArrowDownRight size={20} /> Short</button>
           </div>
           <label className="f">
             <span>Teminat ekle <span className="hint num">Cüzdan: {usdc(user?.usdc ?? 0n)}</span></span>

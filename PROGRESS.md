@@ -183,3 +183,6 @@ Programlar Squads ile yükseltildi, yeni feed `NYXRSA3` + market kuruldu (adresl
 
 ## V-01 / V-02 kapandı (2026-12-08)
 Kilit 7 gün, taze gönderim kuralı, `finalize` ay kuralı. Oracle (tx #9) ve perp (tx #11) devnette yükseltildi, e2e geçti. Kalan: V-03, V-04 (Low), V-07 (parametre doğrulaması), gerçek cüzdanla elle deneme, ayrı sahipli multisig, V-01 için bağımsız yeniden doğrulama. Not: tampon kirası Squads vault'unda birikir; `scripts/vault-transfer.ts` ile deployer'a geri aktarılır.
+
+## V-03 / V-04 / V-07 kodda kapandı (2026-12-08) — DEVNETE DEPLOY EDİLMEDİ
+Örtü %20, `skip_period`, `max_oi*2<=skew_scale`; tüm testler, clippy ve fuzz yeşil. **Bekleyen:** oracle + perp devnet yükseltmesi (devnet RPC `write-buffer`'ta "Max retries exceeded" verdi; tekrar denenecek), ardından `e2e-devnet`. Devnette hâlâ V-01/V-02 sürümü çalışıyor.

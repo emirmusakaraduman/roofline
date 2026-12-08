@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Geist_Mono } from "next/font/google";
+import { DM_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
 
-const sans = Instrument_Sans({ subsets: ["latin", "latin-ext"], variable: "--f-sans" });
-const mono = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--f-mono" });
+const sans = DM_Sans({ subsets: ["latin", "latin-ext"], variable: "--f-sans" });
+const head = Space_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--f-head" });
 
 export const metadata: Metadata = {
   title: "Roofline — konut endeksi vadeli işlemleri (devnet)",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="tr" className={`${sans.variable} ${head.variable}`}>
       <body>
         <Providers>
           <Shell>{children}</Shell>

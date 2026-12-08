@@ -42,4 +42,8 @@ pub enum OracleError {
     PeriodNotNext,
     #[msg("Publisher has not submitted to this round yet")]
     NoSubmission,
+    #[msg("Feed is not stale: skipping a period is only allowed for a stuck feed")]
+    FeedNotStale,
+    #[msg("Invalid skip target (must skip at least one month, and not be in the future)")]
+    InvalidSkip,
 }

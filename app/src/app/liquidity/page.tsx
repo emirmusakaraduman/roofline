@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { Landmark, Zap } from "lucide-react";
 import WalletButton from "@/components/WalletButton";
 import { useRoofline } from "@/lib/useRoofline";
 import { ixCreateAta, ixInitLp, ixLpDeposit, ixLpWithdraw } from "@/lib/chain";
@@ -42,6 +43,7 @@ export default function LiquidityPage() {
 
   return (
     <>
+      <span className="eyebrow">Roofline piyasaları</span>
       <h1>Likidite havuzu</h1>
       <p className="sub">Havuz, tüm long ve short pozisyonların karşı tarafıdır. Trader&apos;lar toplamda kaybederse havuz kazanır; kazanırsa havuz öder. Net skew arttıkça havuzun maruziyeti büyür.</p>
 
@@ -55,7 +57,7 @@ export default function LiquidityPage() {
 
       <div className="grid g-2">
         <div className="panel">
-          <h2>Havuz kullanımı</h2>
+          <div className="section-heading"><div className="heading-title"><span className="heading-icon"><Landmark size={19} /></span><h2>Havuz kullanımı</h2></div></div>
           <div className="k">Net maruziyet / havuz ({util.toFixed(1)}%)</div>
           <div className="gauge" style={{ margin: "6px 0 14px" }}><div style={{ width: `${Math.min(100, util)}%`, background: util > 60 ? "var(--warn)" : "var(--long)" }} /></div>
           <div className="rows num">
@@ -71,7 +73,7 @@ export default function LiquidityPage() {
         </div>
 
         <div className="panel">
-          <h2>Payım</h2>
+          <div className="section-heading"><div className="heading-title"><span className="heading-icon"><Zap size={18} /></span><h2>Payım</h2></div></div>
           {!publicKey ? (
             <div className="empty">Likidite sağlamak için cüzdanı bağlayın.<div style={{ marginTop: 12 }}><WalletButton>Cüzdan bağla</WalletButton></div></div>
           ) : (

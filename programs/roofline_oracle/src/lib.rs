@@ -248,6 +248,24 @@ pub mod roofline_oracle {
         Ok(())
     }
 
+    /// V-04: liveness escape. If the feed is stale (no finalize for `max_staleness_secs`), the admin multisig may
+    /// advance the last finalized period to `skip_to` so publishers can resume from the month after it. The value
+    /// is kept (and still reads Stale until a new finalize); a large jump then trips the breaker as usual.
+    pub fn skip_period(ctx: Context<ResumeFeed>, skip_to: u32) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let max_staleness = ctx.accounts.config.max_staleness_secs;
+        let feed = &mut ctx.accounts.feed;
+        require!(feed.period != 0, OracleError::FeedNotStale);
+        require!(now.saturating_sub(feed.published_ts) >= max_staleness, OracleError::FeedNotStale);
+        require!(valid_period(skip_to), OracleError::InvalidPeriod);
+        require!(period_not_future(skip_to, now), OracleError::PeriodInFuture);
+        let next = next_period(feed.period).ok_or(OracleError::InvalidPeriod)?;
+        require!(skip_to >= next, OracleError::InvalidSkip);
+        feed.period = skip_to;
+        feed.pending_since = 0; // any round for a skipped period is dead
+        Ok(())
+    }
+
     /// Admin (multisig) clears a circuit-breaker halt after human review.
     pub fn resume_feed(ctx: Context<ResumeFeed>) -> Result<()> {
         let feed = &mut ctx.accounts.feed;
