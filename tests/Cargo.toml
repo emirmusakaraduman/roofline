@@ -34,3 +34,7 @@ path = "poc_perp.rs"
 [[test]]
 name = "poc_review3"
 path = "poc_review3.rs"
+
+[[test]]
+name = "poc_review4"
+path = "poc_review4.rs"

@@ -299,3 +299,80 @@ Doğrulama: perp birim 23, LiteSVM oracle 27, perp 15, poc_oracle 2, poc_perp 6,
 
 Testler: `logic` birim 8 (+1), LiteSVM oracle 32 (+5: düzeltme sonrası kesinleşme, kilit yenilenmemesi, kesinleşmiş/gönderimsiz/yabancı reddi, ay atlama reddi); perp 15, poc_oracle 2, poc_perp 6, poc_review3 4, publisher 8 geçti; `clippy -D warnings` temiz. Oracle devnette Squads tx #8 ile yükseltildi (FeedState düzeni aynı, `NYXRSA3` etkilenmedi; publisher duman testi geçti). IDL'ler yenilendi.
 **Açık Critical/High/Medium/Low yok** (N-01…N-04 bağımsız yeniden doğrulama bekliyor).
+
+
+---
+
+# Bağımsız dördüncü tur (temiz oturum) — 2026-12-08
+
+> Üçüncü turun düzeltmelerini (N-01…N-08) yeniden doğrulamak için, kodu yazmayan ayrı bir oturum tarafından yazıldı.
+> **`PROGRESS.md` açılmadı.** Sıra: `CLAUDE.md` §4–§7 → `audit/REVIEW_BRIEF.md` → `programs/roofline_oracle/src/*`, `programs/roofline_perp/src/*`,
+> `publisher/src/oracle.ts` → en son `AUDIT.md` (üçüncü tur + düzeltme güncellemeleri). **Program kodunda değişiklik yapılmadı**, devnete/ağa
+> hiçbir şey gönderilmedi, commit atılmadı; yalnızca PoC eklendi: `tests/poc_review4.rs` (+ `tests/Cargo.toml` `[[test]]` satırı).
+> **Bu bir iç denetimdir, bağımsız profesyonel denetimin yerini tutmaz.** (`/security-review` bu turda çalıştırılmadı: dal/diff tabanlı, uzak depo yok; yerine elle satır satır inceleme + LiteSVM/native PoC.)
+
+## Sonuç (özet)
+
+| Düzeltme | Hüküm | Gerekçe (kısa) |
+|---|---|---|
+| N-01 | **Kısmen doğrulandı** | Orijinal yol (erken `open_round` + 24 sa bekleme) kapandı: her `submit` kilidi yeniden kurar (`oracle lib.rs:119`); `poc_n01` regresyonu geçer. Ancak kilit son `submit`'ten 24 sa sonra, `finalize` olmasa da biter → "M-ci yayıncı bekler" / "finalize geciktirilir" varyantı **hâlâ atomik front-run yapar** (V-01, `poc_v01_…`: +48,94 USDC). |
+| N-02 | **Doğrulandı** | `trade()` (azaltma/kapatma dahil), `withdraw_collateral` (açık pozisyonla), `liquidate`, `lp_deposit`/`lp_withdraw` (OI≠0) `UpdatePending` ile reddedilir; `deposit_collateral` ve pozisyonsuz çekim serbest. Bedeli: kilit süresince (≤ ~48 sa/ay, V-05) çıkış yok. |
+| N-03 | **Doğrulandı (yan etki var)** | Açılışta %10 havuz örtüsü + `pnl <= lp_assets` zorunlu; sessiz kırpma yok (`poc_n03` regresyonu, `v05`). Yan etki: hedge'li defterde LP net-PnL=0 ile örtüye kadar çekebilir; sonra kazanan kapatamaz (V-03, `poc_v03_…`). Kullanıcı fonu **kaybolmaz**, kilitlenir. |
+| N-04 | **Doğrulandı** | `size_idx_sum` her yolda (`apply_trade`, `settle_position_funding`, `liquidate`; kapatma = `apply_trade(-size)`) **tam** eşit: 60 tur × 300 adım rastgele işlem/settle/tasfiye sonrası `size_idx_sum == Σ size·last_idx` ve `pending_funding ≤ Σ owed ≤ pending_funding + n` (`v04_…`). Yuvarlama protokol lehine, i128 taşma ufku pratikte yok (V-08). |
+| N-05 | **Kısmen doğrulandı** | `feed.period ≠ 0` iken yalnızca sonraki ay açılır (`PeriodNotNext`). Ama `feed.period == 0` (önyükleme) iken her `period ≤ şimdi` açılabilir; kalan turlar sonradan `submit` ile kilidi yeniden kurar ve `finalize` "sonraki ay" kuralını **denetlemediği** için ay atlayarak kesinleşebilir (V-02, `poc_v02_…`). Mevcut devnet feed'i (`NYXRSA3`, dönem 202609) önyüklemeyi geçti → fiilî etki yok. |
+| N-06 | **Doğrulandı** | `update_submission`: kayıtlı yayıncı + mevcut gönderim + `!finalized` + `period` eşleşmesi; kilidi yenilemez (kod + `oracle` testleri). Tur çoğunluğu oluştuktan ve kilit dolduktan sonra değer değişimi mümkün, ama `max_round_deviation_bps` (%0,5) ile sınırlı ve V-01 ile aynı sınıf (ayrı bulgu değil). Tek-yayıncı kilidi sonsuz tutamaz (açma 1 + gönderim 1/dönem). |
+| N-07 | **Doğrulandı** | `liquidate` `!view.update_pending` ister (`perp lib.rs:195`). |
+| N-08 | **Doğrulandı** | Ücret yalnızca **artıran/flip** olmayan işlemde `min(ücret, kalan teminat)`; artıranlar tam ücreti ister (`v06_…`). Ücretsiz işlem yolu bulunamadı: kâr realize edilmeden `apply_cash` teminatı kâr kadar artırır, ücret ≈ %0,1 ≪ kâr. Kötü borç artmaz (ücret kesilmesi ≤ ücret). |
+
+## Yeni bulgular
+
+| ID | Önem | Başlık | Dosya:satır | Durum | PoC | Düzeltme |
+|---|---|---|---|---|---|---|
+| V-01 | **Medium** | Güncelleme kilidi son `submit`'ten 24 sa sonra, `finalize` olmadan da biter: M-ci (pivot) yayıncı bekleyip `[artır, submit, finalize, kapat]` atomik yapar; ya da çoğunluk oluşmuş tur 24 sa `finalize` edilmezse herkes yapar | `oracle state.rs:6,103-105`, `oracle lib.rs:96-98,119` | Open | `poc_v01_pivotal_publisher_waits_out_lock` (+48,94 USDC, 2000 USDC teminat, 5 birim, +%3) | — |
+| V-02 | Low | Önyükleme (`feed.period==0`) penceresi `open_round`'daki "sonraki ay" kuralını atlar; artık turlar sonradan `submit` ile kilit yeniler; `finalize` `next_period` denetlemez → ay atlayarak kesinleştirme | `oracle lib.rs:87-92,154` | Open | `poc_v02_bootstrap_leftover_rounds` | — |
+| V-03 | Low | Havuz-kapasite kilitlenmesi: hedge'li defterde (net PnL≈0) LP %10 örtüye kadar çıkar; fiyat sıçramasından sonra kazanan `close_position` → `PoolInsufficient`; kaybeden sağlıklıysa tasfiye edilemez, kapatmaya zorlanamaz | `engine.rs:236,426-436` | Open (tasarım ödünleşimi) | `poc_v03_winner_blocked_after_lp_drain` (LP 2000'den 210 USDC bırakır; kazanan ~350 alacak, kapatamaz) | — |
+| V-04 | Low | Feed canlılığı: yalnızca tam olarak `P+1` kesinleştirilebilir ve admin için atlama/sıfırlama yok; M yayıncı `P+1`'de uyuşamazsa (veri yok/ayrışma) feed takılır → 75 gün sonra `Stale`: OI≠0 iken LP çekimi ve tasfiye durur (yalnızca azaltma/kapatma açık) | `oracle lib.rs:81-92,147-202`, `perp lib.rs:311-313` | Open (kısmi kurtarma var) | kod okuma | — |
+| V-05 | Info | Tek yayıncı anahtarı ayda ≤ ~48 sa (open + 24 sa'ye yakın bir `submit`) tüm çıkış/tasfiye/LP işlemlerini dondurabilir; her dönem bir kez (N-05 sınırı), sonraki aya kadar tekrarlanamaz | `oracle lib.rs:96-98,119` | Accepted (sınırlı DoS) | kod okuma | — |
+| V-06 | Info | N-08: insolvent sahip tasfiye ücreti/keeper ödülü olmadan kendi kapatır (R-11'in uzantısı); `fee.min(collateral)` ücretsiz-işlem yolu açmaz | `engine.rs:238-244` | Accepted | `v06_fee_cap_only_bites_when_collateral_exhausted` | — |
+| V-07 | Info | R-06 hâlâ geçerli: `validate_params` `max_oi`'yi `skew_scale`'e bağlamıyor; yanlış parametrede azaltma/tasfiye ile |skew| ≥ `skew_scale/2` olursa `fill_price` `MathOverflow` döner (işlem kilidi). Devnet parametreleri güvenli (`skew_scale=2e10`, `max_oi=2e9`) | `engine.rs:25-48`, `math.rs:50-64` | Open (yalnızca yanlış yapılandırmada) | kod okuma | `max_oi * 2 <= skew_scale` ekle |
+| V-08 | Info | (a) `size_idx_sum`/`funding_index` i128 taşma ufku varsayılan parametrelerde >1000 yıl, uç parametrelerde (~%100/gün tavan) ~170 yıl; (b) yatırım fiyatı, tahsil edilemeyen (teminatı aşan) funding alacağını ve gerçekleşmemiş trader zararını da sayar → yeni LP hafifçe fazla öder (mevcut LP lehine, korumacı yön) | `engine.rs:377-384`, `math.rs:93-133` | Accepted | `v04_…` (muhasebe) | — |
+
+**Açık Critical: 0 · Açık High: 0 · Açık Medium: 1 (V-01) · Açık Low: 3 (V-02, V-03, V-04).**
+V-01 notu: üçüncü turda N-01 "High" idi çünkü **tek** yayıncı tek başına etkisiz kılabiliyordu. Düzeltmeden sonra saldırı, (i) bir yayıncının M-ci gönderimi bilerek 24 sa geciktirmesini **ve** dürüst yayıncıların `finalize`'ı o sürede çağırmamasını (ör. yalnızca M−1 dürüst yayıncı çevrimiçi) veya (ii) çoğunluk oluşmuş turun 24 sa `finalize` edilmemesini gerektirir; dürüst M yayıncı çevrimiçiyken yayıncı servisi hemen `finalize` eder. Bu yüzden Medium sayıldı; yine de CLAUDE.md §7.7 "Critical/High açıkken demo yok" kuralı bu durumda **engellemez**, ama mainnet öncesi kapatılmalı.
+
+## Ayrıntılar
+
+### V-01 — Kilit süre dolumuyla biter, `finalize` ile değil (Medium)
+`view.update_pending = pending_since != 0 && now - pending_since < 24 sa`. `submit` kilidi yeniler (N-01 düzeltmesi), ama **son** gönderimden 24 sa sonra tur hâlâ kesinleşmemişse kilit kendiliğinden söner; bu sırada değer(ler) zincirde `Round.values` içinde görünür.
+**İstismar (PoC):** 3 yayıncı, eşik 2. Yayıncı-0 turu açar ve gerçek değeri (+%3) gönderir (kilit kurulur; artırma `UpdatePending`). 24 sa + 1 dk sonra pivot yayıncı-1 tek işlemde `[trade(+5), submit(+%3), finalize, trade(−5)]` gönderir: `trade` kilit sönmüş olduğundan eski fiyattan kabul edilir, `submit` kilidi yeniler, `finalize` kaldırır, kapatma yeni fiyattan yapılır → **+48.940.131 atom (+48,94 USDC)** risksiz. Aynı yol, yayıncı olmayan biri için "çoğunluk oluşmuş ama 24 sa finalize edilmemiş tur" durumunda `[trade, finalize, trade]` olarak açıktır.
+**Öneri:** kilit **yalnızca `finalize` ile** kalksın (üst zaman aşımı yalnızca "tur ölü" durumları için çok daha uzun, ör. 7 gün, ve bu süre dolunca da yalnızca `open_round` sonrası yeni `submit` ile uzasın); ya da `finalize` ile aynı slotta (`published_slot`) perp işlemlerini reddet (`slot > published_slot`), böylece `[trade, submit+finalize, trade]` atomikliği kırılır.
+
+### V-02 — Önyükleme penceresi ve `finalize`'ın ay kuralı olmaması (Low)
+`open_round` `feed.period != 0` iken yalnızca `next_period(feed.period)`'a izin verir. `feed.period == 0` iken herhangi bir `period ≤ şimdiki ay` açılabilir. PoC: yayıncı-0 `202609, 202612, 202701` turlarını açar; `202609` kesinleşir; ardından `202612`'ye `submit` kilidi (`pending_since = now`) yeniden kurar ve `finalize(202612)` **202610/202611'i atlayarak** başarılı olur (`finalize` yalnızca `period > feed.period` ister). Etki: kilit-DoS ve ay atlama yalnızca ilk kesinleşmeden önce açılmış turlarla sınırlı; devnette `NYXRSA3` zaten 202609'da. **Öneri:** `finalize`'a `feed.period == 0 || period == next_period(feed.period)` ekle; önyüklemede ilk dönemi `initialize_feed` parametresi yap.
+
+### V-03 — Hedge'li defterde LP çıkışı ve kazananın kapatamaması (Low)
+`check_lp_reserve` gerçekleşmemiş **net** trader kârını (`max(0, Σ)`) ve brüt OI'nin %10'unu şart koşar. W (long 5) ve S (short 5) dengeliyken net PnL = 0 ⇒ LP `lp_assets`'ı %10 örtüye (210 USDC) kadar çekebilir (PoC: 2000 → 210). Oracle +%20 yeniden fiyatlanınca W'nin kâr alacağı ≈ 350 > 210; `close_position` `PoolInsufficient` (6025) verir. S (teminat 5000, sağlıklı) tasfiye edilemez ve kapatmaya zorlanamaz; kaybedenin teminatı `total_collateral`'da olduğu için havuz tarafından kullanılamaz. Kısmi kapatma `pnl ≤ lp_assets` kadar mümkün; kalan alacak S kapatana/tasfiye olana dek bekler. Normal koşulda (aylık <%5, devre kesici) kâr < %10 örtü, bu yüzden yalnızca kesici aşıldıktan sonra `resume_feed` senaryosunda görülür. **Öneri:** örtüyü brüt kazanan kâr üst sınırına (ör. maks. izinli dönem değişimi × büyük taraf) bağla veya `lp_withdraw`'da brüt (netlenmemiş) trader kârını dikkate al.
+
+### V-04 — Feed canlılığı / kurtarma (Low)
+`open_round`/`finalize` yalnızca `P+1`'e izin verir. Yayıncılar `P+1` için `max_round_deviation_bps` içinde uyuşamazsa kurtarma: `update_submission` (yayıncı kendi değerini düzeltir) veya 48 sa timelock'lu `propose/execute_config_change` (yayıncı değişimi; kaldırılan yayıncının gönderimi `finalize`'da sayılmaz) — bunlar çalışır. Kurtarılamayan durum: kaynağın `P+1` değerini hiç yayımlamaması/yayıncıların hiç uzlaşmaması; admin dönemi atlatamaz. 75 gün sonra feed `Stale`: reduce-only, `liquidate` ve OI≠0 iken LP çekimi/yatırımı kapalı (LP fonları, trader'lar kapatana dek bekler). **Öneri:** timelock'lu admin `skip_period` (veya feed'i yeniden `initialize` etmeden değeri/dönemi ileri alan komut) ve Stale iken LP çıkışı için güvenli bir yol.
+
+### V-05…V-08
+Tabloya bakınız. V-05: kilit tetikleyicisi tek yayıncı anahtarıdır (ayda bir; dönem başına `open_round` + bir `submit`); fiyat aylık değiştiği için tasfiyenin ≤ 2 gün gecikmesi kötü borcu pratikte artırmaz. V-06/V-07/V-08: yeni risk yaratmayan notlar.
+
+## Kontrol listesi (§7.6) — bu turda yeniden bakılanlar
+- **Hesap/imza/PDA/tip karışıklığı:** `OpenRound/Submit/Finalize` `seeds + bump + has_one = config`, `AdminConfig/ResumeFeed` `has_one = admin`; perp `Trade/CollateralIo/Liquidate/SettleFunding/LpIo` `seeds + stored bump`, `has_one = market/owner/oracle_config/oracle_feed`, `oracle_feed.config == oracle_config`, `token::mint/authority`, `address = market.vault`, `Program<Token>`; `init_if_needed` yok; `UncheckedAccount` yok. `update_submission` ayrı `feed` hesabı alır ama yazmaz (yalnız `mut` meta). Yeni bulgu yok.
+- **Aritmetik:** `checked_*`/i128 her yolda; `size_idx_sum` toplamı i128 `checked_add/sub`; `as` dönüşümleri sınırlı (`size as i128`, `i64` → `i128` genişleme); `to_u64` ile daraltma kontrollü.
+- **Yeniden giriş:** CPI yalnızca SPL Token; durum token CPI'larından **önce** güncelleniyor (checks-effects-interactions), arbitrary CPI yok.
+- **Hesap kapatma/yeniden canlandırma:** `close = owner` yalnızca boş pozisyon; kapatılan PDA `init_position` ile yeniden açılırsa `last_funding_index = funding_index`, `size = 0` ⇒ `size_idx_sum`'a katkı sıfır (tutarlı).
+- **Oracle manipülasyonu:** medyan + sapma + devre kesici + `Halted` sticky; `update_submission` etkisi %0,5 bandıyla sınırlı.
+- **Yayıncı (`oracle.ts`):** turu yalnızca yoksa açar, `update_submission`'ı değer değişirse çağırır, ay atlamayı açık hatayla reddeder; yeni bulgu yok.
+
+## Çalıştırılan komutlar ve sonuçlar
+(WSL Ubuntu, login shell; `MSYS_NO_PATHCONV=1 wsl -d Ubuntu -- bash -lc '…'`)
+| Komut | Sonuç |
+|---|---|
+| `anchor build -p roofline_oracle` / `anchor build -p roofline_perp` | temiz; `target/deploy/*.so` zamanı kaynaktan sonra (oracle 12:34 > kaynak 12:32; perp yeniden derlendi 12:42) |
+| `CARGO_TARGET_DIR=$HOME/rl-target-main cargo test --workspace --lib` | oracle **8**, perp **23** geçti |
+| `cd tests && CARGO_TARGET_DIR=$HOME/rl-target-tests cargo test --offline --test perp --test oracle --test poc_perp --test poc_oracle --test poc_review3 --test poc_review4 -- --test-threads=1` | oracle **32**, perp **15**, poc_oracle **2**, poc_perp **6**, poc_review3 **4**, poc_review4 **6** — hepsi geçti (poc_review4'te V-01/V-02/V-03 geçmesi = açığın kanıtı; V-04/V-05/V-06 = muhasebe/sınır doğrulaması) |
+| `cargo clippy --workspace --all-targets -- -D warnings` | temiz |
+| **Çalıştırılmadı** | `cargo audit` (değişiklik yok), Trident fuzz (kilit/oracle akışı zaten harness dışında), devnet işlemleri (yasak), `/security-review` |
