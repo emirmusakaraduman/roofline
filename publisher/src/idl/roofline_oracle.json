@@ -649,6 +649,115 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "update_submission",
+      "docs": [
+        "N-06: a publisher may correct its own earlier submission until the round is finalized.",
+        "Does not re-arm the update lock (otherwise one publisher could hold it indefinitely)."
+      ],
+      "discriminator": [
+        177,
+        143,
+        162,
+        63,
+        208,
+        227,
+        103,
+        173
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "feed",
+            "round"
+          ]
+        },
+        {
+          "name": "feed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        },
+        {
+          "name": "round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              },
+              {
+                "kind": "arg",
+                "path": "period"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "period",
+          "type": "u32"
+        },
+        {
+          "name": "value",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -797,6 +906,16 @@
       "code": 6017,
       "name": "PeriodInFuture",
       "msg": "Period is in the future"
+    },
+    {
+      "code": 6018,
+      "name": "PeriodNotNext",
+      "msg": "Only the month right after the last finalized period can be opened"
+    },
+    {
+      "code": 6019,
+      "name": "NoSubmission",
+      "msg": "Publisher has not submitted to this round yet"
     }
   ],
   "types": [

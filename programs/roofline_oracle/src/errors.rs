@@ -38,4 +38,8 @@ pub enum OracleError {
     MathOverflow,
     #[msg("Period is in the future")]
     PeriodInFuture,
+    #[msg("Only the month right after the last finalized period can be opened")]
+    PeriodNotNext,
+    #[msg("Publisher has not submitted to this round yet")]
+    NoSubmission,
 }

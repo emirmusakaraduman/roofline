@@ -596,3 +596,77 @@ fn open_round_sets_pending_and_finalize_clears_it() {
     assert_eq!(e.feed_state().pending_since, 0);
     assert!(!e.feed_state().view(cfg.max_staleness_secs, e.now()).update_pending);
 }
+
+// ------------------------------------------------- N-05 / N-06 (third review)
+
+impl Env {
+    fn update(&mut self, who: &Keypair, period: u32, value: u64) -> Result<(), String> {
+        let ix = Instruction {
+            program_id: roofline_oracle::ID,
+            accounts: roofline_oracle::accounts::Submit {
+                publisher: who.pubkey(),
+                config: self.config,
+                feed: self.feed,
+                round: self.round_pda(period),
+            }
+            .to_account_metas(None),
+            data: roofline_oracle::instruction::UpdateSubmission { period, value }.data(),
+        };
+        self.send(ix, who, &[])
+    }
+}
+
+#[test]
+fn n06_publisher_can_correct_submission_before_finalize() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 330_000_000, 360_000_000]);
+    expect_err(e.finalize(P1), "NotEnoughAgreement");
+    let p1 = e.pubs[1].insecure_clone();
+    let p2 = e.pubs[2].insecure_clone();
+    e.update(&p1, P1, 300_100_000).unwrap();
+    e.update(&p2, P1, 300_200_000).unwrap();
+    e.finalize(P1).unwrap();
+    assert_eq!(e.feed_state().value, 300_100_000);
+}
+
+#[test]
+fn n06_update_does_not_rearm_the_lock() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000]);
+    let before = e.feed_state().pending_since;
+    e.warp(100);
+    let p0 = e.pubs[0].insecure_clone();
+    e.update(&p0, P1, 300_000_001).unwrap();
+    assert_eq!(e.feed_state().pending_since, before);
+}
+
+#[test]
+fn n06_neg_update_after_finalize_or_without_submission() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000]);
+    let p2 = e.pubs[2].insecure_clone();
+    expect_err(e.update(&p2, P1, 300_000_000), "NoSubmission");
+    e.finalize(P1).unwrap();
+    let p0 = e.pubs[0].insecure_clone();
+    expect_err(e.update(&p0, P1, 301_000_000), "RoundFinalized");
+}
+
+#[test]
+fn n06_neg_outsider_cannot_update() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000]);
+    let outsider = Keypair::new();
+    e.svm.airdrop(&outsider.pubkey(), 1_000_000_000).unwrap();
+    expect_err(e.update(&outsider, P1, 1), "NotPublisher");
+}
+
+#[test]
+fn n05_only_the_next_month_can_be_opened() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000, 300_000_000]);
+    e.finalize(P1).unwrap();
+    let p0 = e.pubs[0].insecure_clone();
+    // skipping a month (202403 after 202401) is rejected: no chaining locks across periods
+    expect_err(e.open(&p0, 202403), "PeriodNotNext");
+    e.open(&p0, P2).unwrap();
+}

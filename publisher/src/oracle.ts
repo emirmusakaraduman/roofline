@@ -24,6 +24,10 @@ export function makeProgram(connection: Connection, signer: Keypair) {
   return new Program(idl as Idl, provider) as Program<Idl> & { account: any; methods: any };
 }
 
+export function nextPeriod(p: number): number {
+  return p % 100 === 12 ? (Math.floor(p / 100) + 1) * 100 + 1 : p + 1;
+}
+
 export type PublishResult =
   | { kind: "already-finalized"; onchainPeriod: number }
   | { kind: "submitted"; period: number; finalized: boolean; submissions: number; threshold: number }
@@ -45,6 +49,12 @@ export class OracleClient {
     if (period <= feedState.period) {
       return { kind: "already-finalized", onchainPeriod: feedState.period };
     }
+    // N-05: the program only opens the month right after the last finalized period.
+    if (feedState.period !== 0 && nextPeriod(feedState.period) !== period) {
+      throw new Error(
+        `chain is at ${feedState.period}; period ${period} is not the next month (${nextPeriod(feedState.period)}). Backfill months in order.`,
+      );
+    }
     const roundPda = round(period);
     const me = this.signer.publicKey;
 
@@ -57,7 +67,16 @@ export class OracleClient {
       r = await this.program.account.round.fetch(roundPda);
     }
 
-    const mine = (r.submitters as PublicKey[]).some((k) => k.equals(me));
+    const myIdx = (r.submitters as PublicKey[]).findIndex((k) => k.equals(me));
+    const mine = myIdx >= 0;
+    if (mine && !(r.finalized as boolean) && (r.values as BN[])[myIdx].toString() !== value.toString()) {
+      // N-06: correct my earlier submission (does not re-arm the lock).
+      await this.program.methods
+        .updateSubmission(period, new BN(value.toString()))
+        .accounts({ publisher: me, config, feed, round: roundPda })
+        .rpc();
+      r = await this.program.account.round.fetch(roundPda);
+    }
     if (!mine) {
       await this.program.methods
         .submit(period, new BN(value.toString()))

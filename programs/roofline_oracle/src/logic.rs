@@ -60,6 +60,14 @@ pub fn yyyymm_from_unix(ts: i64) -> Option<u32> {
 
 /// A period may not be later than the current calendar month (review R-03): stops publishers from
 /// racing through future periods to walk the value past the per-period circuit breaker.
+/// The month right after `p` (YYYYMM), rolling the year over; None if `p` is not a valid period.
+pub fn next_period(p: u32) -> Option<u32> {
+    if !valid_period(p) {
+        return None;
+    }
+    Some(if p % 100 == 12 { (p / 100 + 1) * 100 + 1 } else { p + 1 })
+}
+
 pub fn period_not_future(period: u32, now: i64) -> bool {
     matches!(yyyymm_from_unix(now), Some(cur) if period <= cur)
 }
@@ -82,6 +90,14 @@ pub fn validate_publisher_set(publishers: &[Pubkey], threshold: u8) -> Result<()
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn next_period_rolls_over_and_rejects_invalid() {
+        assert_eq!(super::next_period(202609), Some(202610));
+        assert_eq!(super::next_period(202612), Some(202701));
+        assert_eq!(super::next_period(202613), None);
+        assert_eq!(super::next_period(0), None);
+    }
+
     use super::*;
 
     #[test]

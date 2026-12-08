@@ -83,6 +83,13 @@ pub mod roofline_oracle {
             period_not_future(period, Clock::get()?.unix_timestamp),
             OracleError::PeriodInFuture
         );
+        // N-05: only the next month can be opened, so one publisher cannot chain locks across periods.
+        if ctx.accounts.feed.period != 0 {
+            require!(
+                next_period(ctx.accounts.feed.period) == Some(period),
+                OracleError::PeriodNotNext
+            );
+        }
 
         let now = Clock::get()?.unix_timestamp;
         let feed = &mut ctx.accounts.feed;
@@ -119,6 +126,20 @@ pub mod roofline_oracle {
 
         round.submitters.push(key);
         round.values.push(value);
+        Ok(())
+    }
+
+    /// N-06: a publisher may correct its own earlier submission until the round is finalized.
+    /// Does not re-arm the update lock (otherwise one publisher could hold it indefinitely).
+    pub fn update_submission(ctx: Context<Submit>, period: u32, value: u64) -> Result<()> {
+        let key = ctx.accounts.publisher.key();
+        require!(ctx.accounts.config.publishers.contains(&key), OracleError::NotPublisher);
+        require!(value > 0 && value <= MAX_VALUE, OracleError::InvalidValue);
+        let round = &mut ctx.accounts.round;
+        require!(!round.finalized, OracleError::RoundFinalized);
+        require!(round.period == period, OracleError::InvalidPeriod);
+        let i = round.submitters.iter().position(|k| *k == key).ok_or(OracleError::NoSubmission)?;
+        round.values[i] = value;
         Ok(())
     }
 

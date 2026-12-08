@@ -290,3 +290,12 @@ Doğrulama: perp birim 23, LiteSVM oracle 27, perp 15, poc_oracle 2, poc_perp 6,
 - `scripts/e2e-devnet.ts` yeni market üzerinde **geçti** (short/long aç-kapat, teminat çek, hesap kapat, LP yatır, cooldown reddi, LP çek).
 - **Trident fuzz** N-08 sonrası yeniden koşuldu (327.051 STATS satırı, panik/değişmez ihlali yok, çıkış 0). Kilit/oracle akışı yine doğrudan hesap yazımıyla modellendiği için N-01/N-02 fuzz kapsamında değil.
 - Arayüz ön izleme matematiği (`app/src/lib/math.ts`) havuz örtüsünü, kâr ödenebilirliğini, kapatmada ücret sınırını, settle edilmemiş funding'i ve güncelleme kilidini modelliyor; `tsc` ve `next build` temiz.
+
+### N-05 ve N-06 düzeltmesi (2026-12-08)
+| ID | Yeni durum | Değişiklik |
+|---|---|---|
+| N-05 | **Fixed** | `oracle open_round`: son kesinleşen dönemden sonraki **ilk ay** dışında tur açılamaz (`PeriodNotNext`; `logic::next_period`). Tek yayıncı farklı dönemlerde tur açıp kilidi zincirleyemez. Ay atlamak gerekirse aylar sırayla kesinleştirilmelidir (publisher bunu açık hata mesajıyla bildirir). |
+| N-06 | **Fixed** | Yeni talimat `update_submission(period, value)`: yayıncı kendi önceki gönderimini tur kesinleşmeden düzeltebilir (`NoSubmission`, `RoundFinalized`, `NotPublisher`). **Kilidi yeniden kurmaz** (aksi halde tek yayıncı kilidi sonsuza kadar tutabilirdi); düzeltilen değer kilit dolmuş bir turda görünür kalabilir — kabul edilen küçük risk. Publisher değer değiştiyse otomatik düzeltir. |
+
+Testler: `logic` birim 8 (+1), LiteSVM oracle 32 (+5: düzeltme sonrası kesinleşme, kilit yenilenmemesi, kesinleşmiş/gönderimsiz/yabancı reddi, ay atlama reddi); perp 15, poc_oracle 2, poc_perp 6, poc_review3 4, publisher 8 geçti; `clippy -D warnings` temiz. Oracle devnette Squads tx #8 ile yükseltildi (FeedState düzeni aynı, `NYXRSA3` etkilenmedi; publisher duman testi geçti). IDL'ler yenilendi.
+**Açık Critical/High/Medium/Low yok** (N-01…N-04 bağımsız yeniden doğrulama bekliyor).

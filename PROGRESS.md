@@ -177,3 +177,6 @@ Tüm testler yeşil: 6+23 birim, 26 oracle, 15 perp entegrasyon/negatif, 8 publi
 
 ## Devnet yeniden deploy (2026-12-08)
 Programlar Squads ile yükseltildi, yeni feed `NYXRSA3` + market kuruldu (adresler `config/devnet.json`, README), fuzz yeniden koşuldu (temiz), e2e duman testi geçti, `app/src/lib/math.ts` yeni kurallara uyduruldu. **Kalan:** N-05, N-06 (Low); gerçek Phantom/Solflare ile elle deneme; ayrı sahipli multisig üyeleri (mainnet); bağımsız yeniden doğrulama. Eski `NYXRSA`/`NYXRSA2` marketlerindeki tohum LP'ler deployer'a ait, cooldown sonrası çekilebilir.
+
+## N-05 / N-06 kapandı (2026-12-08)
+`open_round` yalnızca sonraki ayı açar; yeni `update_submission` ile yayıncı hatalı gönderimini düzeltir. Testler/clippy yeşil, oracle devnette yükseltildi. Bilinen kısıt: zincir birden fazla ay geride kalırsa aylar sırayla kesinleştirilmeli (publisher yalnızca kaynağın son ayını çeker; geçmiş ay doldurma yok).
