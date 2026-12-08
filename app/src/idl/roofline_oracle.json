@@ -348,6 +348,7 @@
         },
         {
           "name": "feed",
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -590,6 +591,7 @@
         },
         {
           "name": "feed",
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -790,6 +792,11 @@
       "code": 6016,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6017,
+      "name": "PeriodInFuture",
+      "msg": "Period is in the future"
     }
   ],
   "types": [
@@ -839,6 +846,13 @@
                 "name": "FeedStatus"
               }
             }
+          },
+          {
+            "name": "pending_since",
+            "docs": [
+              "Unix ts when a round for a newer period was opened; 0 = none pending. Cleared by `finalize`."
+            ],
+            "type": "i64"
           },
           {
             "name": "bump",

@@ -52,4 +52,6 @@ pub enum PerpError {
     OracleHalted,
     #[msg("An oracle update is pending: no LP moves until it is finalized or the lock expires")]
     UpdatePending,
+    #[msg("The LP pool cannot cover this position or payout (pool capacity)")]
+    PoolInsufficient,
 }

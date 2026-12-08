@@ -30,3 +30,7 @@ path = "poc_oracle.rs"
 [[test]]
 name = "poc_perp"
 path = "poc_perp.rs"
+
+[[test]]
+name = "poc_review3"
+path = "poc_review3.rs"

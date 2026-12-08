@@ -1455,6 +1455,21 @@
       "code": 6022,
       "name": "FirstDepositTooSmall",
       "msg": "First LP deposit is below the minimum"
+    },
+    {
+      "code": 6023,
+      "name": "OracleHalted",
+      "msg": "Oracle is Halted: no trading until the admin resumes the feed"
+    },
+    {
+      "code": 6024,
+      "name": "UpdatePending",
+      "msg": "An oracle update is pending: no LP moves until it is finalized or the lock expires"
+    },
+    {
+      "code": 6025,
+      "name": "PoolInsufficient",
+      "msg": "The LP pool cannot cover this position or payout (pool capacity)"
     }
   ],
   "types": [
@@ -1504,6 +1519,13 @@
                 "name": "FeedStatus"
               }
             }
+          },
+          {
+            "name": "pending_since",
+            "docs": [
+              "Unix ts when a round for a newer period was opened; 0 = none pending. Cleared by `finalize`."
+            ],
+            "type": "i64"
           },
           {
             "name": "bump",
@@ -1714,6 +1736,13 @@
               "Invariant: vault.amount == total_collateral + lp_assets."
             ],
             "type": "u64"
+          },
+          {
+            "name": "size_idx_sum",
+            "docs": [
+              "Sum over open positions of size * last_funding_index (lets the pool value include unsettled funding, N-04)."
+            ],
+            "type": "i128"
           },
           {
             "name": "bump",

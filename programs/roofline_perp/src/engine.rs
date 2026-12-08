@@ -13,6 +13,9 @@ fn add_u64(a: u64, b: u64) -> Result<u64> {
     Ok(a.checked_add(b).ok_or(PerpError::MathOverflow)?)
 }
 
+/// Minimum pool cover of the larger OI side, in bps of its notional (N-03).
+pub const POOL_COVER_BPS: u16 = 1_000;
+
 pub fn skew(m: &Market) -> i128 {
     m.long_oi as i128 - m.short_oi as i128
 }
@@ -92,6 +95,10 @@ pub fn freeze_funding(m: &mut Market, now: i64) {
 /// Realizes accrued funding into the position's collateral. Always resyncs `last_funding_index`.
 pub fn settle_position_funding(m: &mut Market, p: &mut Position) -> Result<()> {
     let owed = funding_owed(p.size as i128, m.funding_index, p.last_funding_index)?;
+    let adj = (p.size as i128)
+        .checked_mul(m.funding_index.checked_sub(p.last_funding_index).ok_or(PerpError::MathOverflow)?)
+        .ok_or(PerpError::MathOverflow)?;
+    m.size_idx_sum = m.size_idx_sum.checked_add(adj).ok_or(PerpError::MathOverflow)?;
     p.last_funding_index = m.funding_index;
     if owed != 0 {
         apply_cash(m, p, owed.checked_neg().ok_or(PerpError::MathOverflow)?)?;
@@ -174,6 +181,10 @@ pub fn apply_trade(
     if increasing {
         require!(long_after <= m.max_oi as i128 && short_after <= m.max_oi as i128, PerpError::MaxOiExceeded);
         require!(skew_after.abs() <= m.max_skew as i128, PerpError::MaxSkewExceeded);
+        // N-03: the pool must be able to back the larger side.
+        let side = long_after.max(short_after);
+        let cover = bps_up(notional_up(side, index)?, POOL_COVER_BPS)?;
+        require!((m.lp_assets as i128) >= cover, PerpError::PoolInsufficient);
     }
 
     let fill = fill_price(index, skew_before, skew_after, m.skew_scale, d > 0)?;
@@ -218,9 +229,15 @@ pub fn apply_trade(
     // Commit: OI/cost, then cash.
     remove_position(m, old, p.entry_price)?;
     add_position(m, new, new_entry)?;
+    let dsum = d.checked_mul(p.last_funding_index).ok_or(PerpError::MathOverflow)?;
+    m.size_idx_sum = m.size_idx_sum.checked_add(dsum).ok_or(PerpError::MathOverflow)?;
     p.size = new_i64;
     p.entry_price = new_entry;
+    require!(pnl <= m.lp_assets as i128, PerpError::PoolInsufficient); // N-03: never silently clip a winner
     apply_cash(m, p, pnl)?;
+    // N-08: an insolvent holder must still be able to reduce/close; cap the fee at what is left.
+    // Increasing trades still require the full fee.
+    let fee = if increasing { fee } else { fee.min(p.collateral) };
     require!(p.collateral >= fee, PerpError::InsufficientCollateral);
     p.collateral = sub_u64(p.collateral, fee)?;
     m.total_collateral = sub_u64(m.total_collateral, fee)?;
@@ -316,6 +333,8 @@ pub fn liquidate(m: &mut Market, p: &mut Position, index: u64) -> Result<Liquida
     let pnl = position_pnl(size, p.entry_price, index)?;
 
     remove_position(m, size, p.entry_price)?;
+    let dsum = size.checked_mul(p.last_funding_index).ok_or(PerpError::MathOverflow)?;
+    m.size_idx_sum = m.size_idx_sum.checked_sub(dsum).ok_or(PerpError::MathOverflow)?;
     p.size = 0;
     p.entry_price = 0;
     apply_cash(m, p, pnl)?;
@@ -343,18 +362,35 @@ pub fn trader_upnl_scaled(m: &Market, price: u64) -> Result<i128> {
     Ok(long.checked_add(short).ok_or(PerpError::MathOverflow)?)
 }
 
+/// Net funding accrued but not yet settled into positions: positive = traders owe the pool. Floored.
+/// Exact: sum_i size_i * (funding_index - last_index_i) / (SIZE_SCALE * INDEX_SCALE).
+pub fn pending_funding(m: &Market) -> Result<i128> {
+    let net = (m.long_oi as i128) - (m.short_oi as i128);
+    let num = m
+        .funding_index
+        .checked_mul(net)
+        .and_then(|x| x.checked_sub(m.size_idx_sum))
+        .ok_or(PerpError::MathOverflow)?;
+    mul_div(num, 1, SIZE_SCALE * INDEX_SCALE, false)
+}
+
 /// Pool value used to price new deposits: unrealized trader losses count, trader gains do not.
 /// (High value => fewer shares for the depositor.)
 pub fn pool_value_for_deposit(m: &Market, price: u64) -> Result<u64> {
     let gain = (-trader_upnl_scaled(m, price)?).max(0);
-    add_u64(m.lp_assets, to_u64(gain / SIZE_SCALE)?)
+    // N-04: unsettled funding the traders owe the pool counts (receivable only).
+    let recv = pending_funding(m)?.max(0);
+    add_u64(add_u64(m.lp_assets, to_u64(gain / SIZE_SCALE)?)?, to_u64(recv)?)
 }
 
 /// Pool value used to price withdrawals: unrealized trader gains are deducted, losses ignored.
 pub fn pool_value_for_withdraw(m: &Market, price: u64) -> Result<u64> {
     let owed = trader_upnl_scaled(m, price)?.max(0);
     let owed = to_u64(mul_div(owed, 1, SIZE_SCALE, true)?)?;
-    Ok(m.lp_assets.saturating_sub(owed))
+    // N-04: unsettled funding the pool owes traders is deducted (payable only).
+    let payable = pending_funding(m)?.min(0).unsigned_abs();
+    let payable = u64::try_from(payable).map_err(|_| PerpError::MathOverflow)?;
+    Ok(m.lp_assets.saturating_sub(owed).saturating_sub(payable))
 }
 
 /// The first LP deposit must be at least 1.0 collateral unit. With 1 share per atom at the start, a
@@ -394,6 +430,9 @@ pub fn check_lp_reserve(m: &Market, amount: u64, price: u64) -> Result<()> {
     let skew_notional = notional_up(skew(m).abs(), price)?;
     let reserve = bps_up(skew_notional, m.lp_reserve_bps)?;
     require!(after >= reserve, PerpError::LpReserveViolated);
+    let side = (m.long_oi.max(m.short_oi)) as i128;
+    let cover = bps_up(notional_up(side, price)?, POOL_COVER_BPS)?;
+    require!(after >= cover, PerpError::LpReserveViolated);
     Ok(())
 }
 
@@ -443,6 +482,7 @@ mod tests {
             last_funding_ts: 1_000,
             total_collateral: 0,
             lp_assets: 0,
+            size_idx_sum: 0,
             bump: 0,
             vault_bump: 0,
             lp_mint_bump: 0,

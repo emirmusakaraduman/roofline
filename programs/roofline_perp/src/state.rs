@@ -67,6 +67,8 @@ pub struct Market {
     /// USDC attributed to the LP pool, excluding trader unrealized PnL (atoms).
     /// Invariant: vault.amount == total_collateral + lp_assets.
     pub lp_assets: u64,
+    /// Sum over open positions of size * last_funding_index (lets the pool value include unsettled funding, N-04).
+    pub size_idx_sum: i128,
 
     pub bump: u8,
     pub vault_bump: u8,

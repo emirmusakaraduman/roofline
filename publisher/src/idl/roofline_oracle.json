@@ -591,6 +591,7 @@
         },
         {
           "name": "feed",
+          "writable": true,
           "pda": {
             "seeds": [
               {

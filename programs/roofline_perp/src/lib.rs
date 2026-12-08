@@ -84,6 +84,7 @@ pub mod roofline_perp {
         m.last_funding_ts = Clock::get()?.unix_timestamp;
         m.total_collateral = 0;
         m.lp_assets = 0;
+        m.size_idx_sum = 0;
         m.bump = ctx.bumps.market;
         m.vault_bump = ctx.bumps.vault;
         m.lp_mint_bump = ctx.bumps.lp_mint;
@@ -146,6 +147,8 @@ pub mod roofline_perp {
         if p.size != 0 {
             // Valuing an open position needs a live price.
             require!(active, PerpError::OracleNotActive);
+            // N-02: no exits at the stale price while a newer value is pending.
+            require!(!view.update_pending, PerpError::UpdatePending);
         }
         engine::check_withdraw(m, p, amount, view.value)?;
         p.collateral -= amount; // check_withdraw guarantees amount <= collateral
@@ -189,6 +192,7 @@ pub mod roofline_perp {
         let now = Clock::get()?.unix_timestamp;
         let view = oracle_view(&ctx.accounts.oracle_config, &ctx.accounts.oracle_feed, now);
         require!(view.status == FeedStatus::Active, PerpError::OracleNotActive);
+        require!(!view.update_pending, PerpError::UpdatePending); // N-07
 
         let m = &mut ctx.accounts.market;
         let p = &mut ctx.accounts.position;
@@ -254,6 +258,9 @@ pub mod roofline_perp {
             require!(view.status == FeedStatus::Active, PerpError::OracleNotActive);
             require!(!view.update_pending, PerpError::UpdatePending);
         }
+        if m.long_oi != 0 || m.short_oi != 0 {
+            engine::advance_market_funding(m, now, view.value)?; // N-04: pool valued with funding up to date
+        }
         let shares = engine::shares_for_deposit(m, amount, ctx.accounts.lp_mint.supply, view.value)?;
         engine::apply_lp_deposit(m, amount)?;
         ctx.accounts.lp_position.last_deposit_ts = now;
@@ -305,6 +312,9 @@ pub mod roofline_perp {
             require!(view.status == FeedStatus::Active, PerpError::OracleNotActive);
             require!(!view.update_pending, PerpError::UpdatePending);
         }
+        if m.long_oi != 0 || m.short_oi != 0 {
+            engine::advance_market_funding(m, now, view.value)?; // N-04: pool valued with funding up to date
+        }
         let amount = engine::amount_for_withdraw(m, shares, ctx.accounts.lp_mint.supply, view.value)?;
         require!(amount > 0, PerpError::ZeroAmount);
         engine::check_lp_reserve(m, amount, view.value)?;
@@ -346,9 +356,12 @@ fn trade(ctx: Context<Trade>, size_delta: i64) -> Result<()> {
     // A Halted feed holds an unconfirmed value (circuit breaker tripped): even reducing at it would let a
     // manipulated price drain the pool (review R-01). Trading resumes after the admin calls `resume_feed`.
     require!(view.status != FeedStatus::Halted, PerpError::OracleHalted);
+    // N-02: while a newer value is pending every trade (reduce/close too) is refused; otherwise informed holders
+    // exit at the stale price. The lock is bounded (UPDATE_LOCK_SECS) and cleared by `finalize`.
+    require!(!view.update_pending, PerpError::UpdatePending);
     let m = &mut ctx.accounts.market;
     let p = &mut ctx.accounts.position;
-    let active = sync_funding(m, &view, now)? && !view.update_pending; // lock => reduce-only (R-02)
+    let active = sync_funding(m, &view, now)?;
     engine::settle_position_funding(m, p)?;
     let out = engine::apply_trade(m, p, size_delta, view.value, active)?;
     emit!(TradeEvent {

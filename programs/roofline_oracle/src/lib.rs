@@ -108,6 +108,9 @@ pub mod roofline_oracle {
         require!(period > ctx.accounts.feed.period, OracleError::PeriodNotNewer);
         require!(value > 0 && value <= MAX_VALUE, OracleError::InvalidValue);
 
+        // N-01: every submission (re)arms the trading lock, so it cannot lapse before the value is final.
+        ctx.accounts.feed.pending_since = Clock::get()?.unix_timestamp;
+
         let round = &mut ctx.accounts.round;
         require!(!round.finalized, OracleError::RoundFinalized);
         require!(round.period == period, OracleError::InvalidPeriod);
@@ -273,6 +276,7 @@ pub struct Submit<'info> {
     #[account(seeds = [b"config", config.feed_id.as_ref()], bump = config.bump)]
     pub config: Account<'info, OracleConfig>,
     #[account(
+        mut,
         seeds = [b"feed", config.feed_id.as_ref()], bump = feed.bump,
         has_one = config
     )]

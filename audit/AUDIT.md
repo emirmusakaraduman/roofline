@@ -180,3 +180,107 @@ Açık High: **1 (R-02)**.
 - **Trident fuzz:** `trident-tests/fuzz_0/types.rs` ve `test_fuzz.rs` `FeedState.pending_since` alanına göre güncellendi (types.rs elle düzenlendi; Trident yeniden üretirse alan zaten gelir). Yeni `.so` ile ~10,5 dk koşu: panik/değişmez ihlali çıktısı yok, çıkış 0. Not: koşu sırasında iterasyon sayısı yazdırılmadı; oracle/kilit akışları fuzz'da doğrudan hesap yazımıyla modellendiğinden `UpdatePending` yolu fuzz'da denenmez (LiteSVM testleri kapsar).
 - **Clippy:** `cargo clippy --workspace --all-targets -- -D warnings` temiz (kilit koduna eklenen `map_or` uyarısı düzeltildi). Sonrasında `anchor build` ve LiteSVM testleri (oracle 27, perp 15, poc_oracle 2, poc_perp 6) yeniden yeşil.
 - Hâlâ yapılmadı: `cargo audit` yeniden çalıştırma, devnet yeniden deploy.
+
+
+---
+
+# Bağımsız üçüncü tur (temiz oturum) — 2026-12-08
+
+> Bu bölüm, kodu yazmayan ayrı bir oturum tarafından yazıldı. Önce `CLAUDE.md` §4–§7 ve `REVIEW_BRIEF.md`, sonra tüm
+> `programs/*` ve `publisher/src` okundu; `PROGRESS.md` açılmadı. Mevcut kayıtlar (F-xx, R-xx, "Fixed" iddiaları) kod
+> okunduktan **sonra** karşılaştırıldı ve korunmuştur. Program kodunda **değişiklik yapılmadı**; yalnızca PoC eklendi
+> (`tests/poc_review3.rs`, `tests/Cargo.toml`'a `[[test]]` satırı).
+> Araçlar: elle satır satır inceleme + LiteSVM PoC (gerçek `.so` ikilileri); `cargo clippy --workspace --all-targets -- -D warnings` temiz;
+> `cargo audit` yeniden çalıştırıldı (RUSTSEC-2026-0620 curve25519-dalek, bincode/libsecp256k1 unmaintained, rand unsound: F-13 ile aynı, değişiklik yok);
+> mevcut `poc_perp` (6) ve `poc_oracle` (2) hâlâ geçiyor.
+> **`/security-review` çalıştırılamadı:** skill `origin/HEAD...` diff'ine bağlı, depoda uzak (remote) yok ve bekleyen program-kodu değişikliği de yok (komut `unknown revision` ile düştü); yerine tam kaynak taraması yapıldı.
+> Çalıştırma: `cd tests && CARGO_TARGET_DIR=$HOME/rl-target-tests cargo test --offline --test poc_review3 -- --nocapture --test-threads=1` (4 PoC; **geçmesi = açığın kanıtlanması**).
+> **Bu bir iç denetimdir, bağımsız profesyonel denetimin yerini tutmaz.**
+
+**Sonuç: bu turda 2 yeni High açıldı (N-01, N-02). R-02 "Fixed" durumu geçersiz: güncelleme kilidi tek bir yayıncıyla (hatta kazara) etkisiz kalıyor. CLAUDE.md §7.7 gereği düzeltilene kadar demo yapılmaz.**
+
+| ID | Önem | Başlık | Dosya:satır | Durum | PoC | Düzeltme |
+|---|---|---|---|---|---|---|
+| N-01 | **High** | Güncelleme kilidi yalnızca `open_round`'da kurulur ve 24 saatte sona erer: tek yayıncı turu erken açarak kilidi etkisiz kılar; R-02 atomik front-run geri gelir | `oracle lib.rs:75-102`, `state.rs:6,103-105`, `perp lib.rs:351` | Open | `poc_n01_preopened_round_defeats_update_lock` | — |
+| N-02 | **High** | Kilit "reduce-only" ama azaltma/kapatma/teminat çekme **eski fiyattan** serbest: bilgili pozisyon sahibi zararı LP'ye yıkarak çıkar | `perp lib.rs:343-364`, `engine.rs:144-165`, `lib.rs:138-152` | Open | `poc_n02_informed_exit_during_lock` | — |
+| N-03 | Medium | Açılışta havuz kapasitesi kontrolü yok; kazanan tarafın kârı sessizce kırpılıp pozisyon yine de kapanır (kullanıcı fonu kaybı) | `engine.rs:51-56,144-245`, `lib.rs:174-177` | Open | `poc_n03_thin_pool_clips_winner_profit` | — |
+| N-04 | Medium | Settle edilmemiş funding LP değerlemesinde yok + `settle_funding` izinsiz: yeni LP, birikmiş funding'i settle ettirip önceki LP'lerin gelirinden pay alır (F-06'nın sömürülebilir hâli) | `engine.rs:346-358`, `lib.rs:228-236,248-258` | Open (F-06 "Accepted" yeniden değerlendirilmeli) | `poc_n04_funding_dilution_sandwich` | — |
+| N-05 | Low | Tek yayıncı, `open_round`'u (ücretsiz, tek imza) farklı dönemlerde tekrarlayarak ≤ (açık dönem sayısı) gün boyunca işlemleri reduce-only + LP'yi kilitli tutabilir | `oracle lib.rs:75-91` | Open | N-01 PoC'unun tersi (kod okuma) | — |
+| N-06 | Low | Hatalı/uyuşmayan tur geri alınamaz: `submit` yayıncı başına tek, round `init`: eşik altı uyuşmada o dönem kalıcı ölür (yalnızca sonraki dönem kesinleşir) | `oracle lib.rs:105-120,148-154` | Open | kod okuma | — |
+| N-07 | Low | `liquidate` kilidi (`update_pending`) kontrol etmiyor: kullanıcı yeni fiyatla sağlıklı olacak pozisyon eski fiyattan tasfiye edilebilir (keeper'ın bilgi üstünlüğü) | `perp lib.rs:187-197` | Open | kod okuma | — |
+| N-08 | Low | Zararı teminatı aşan (insolvent) pozisyon sahibi kapatamaz (`InsufficientCollateral`: zarar tahsilinden sonra teminat < ücret); yalnızca Active iken keeper çıkarabilir, oracle Stale/Halted'de kilitli kalır | `engine.rs:223-225` | Open | kod okuma | — |
+| N-09 | Info | `/security-review` bu depoda çalışmıyor (remote/diff yok); denetim akışı belgelenmeli | — | Info | — | — |
+
+**Açık Critical: 0 · Açık High: 2 (N-01, N-02) · Açık Medium: 2 (N-03, N-04).**
+
+## N-01 — Güncelleme kilidi tek yayıncıyla/kazara devre dışı (High)
+**Kod:** `open_round` kilidi yalnızca `pending_since == 0 || now - pending_since >= UPDATE_LOCK_SECS (24h)` iken başlatır; `submit` ve `finalize`'a kadar hiçbir yerde yenilenmez. `Round` PDA'sı `init` olduğu için `open_round` bir dönem için **yalnızca bir kez** çağrılabilir. Perp `view.update_pending` yalnızca `now - pending_since < 24h` iken true.
+**İstismar:** (1) Herhangi bir kayıtlı yayıncı (tek anahtar, M-of-N güven modeli dışında bir azınlık) sonraki dönemin turunu erken açar (`period ≤ takvim ayı` yeterli; veri gerçekte henüz yayınlanmamış olabilir). (2) 24 saat geçer, kilit biter; tur hâlâ kesinleşmemiştir. (3) Dürüst yayıncılar gerçek veri çıkınca `submit` eder (`open_round` artık çağrılamaz → kilit **yenilenmez**; publisher kodu da turu zaten var görüp atlıyor, `publisher/src/oracle.ts:46-52`). (4) M-ci gönderim indiği an saldırgan (aynı işlemde ya da yayıncı kendisi ise) `[artır, finalize, kapat]` atomik işlemi yapar; `finalize` izinsiz. Kazara varyant: ilk `open_round` ile M-ci `submit` arası >24 saat (yavaş yayıncı, RPC arızası) aynı sonucu verir.
+**PoC:** %3'lük güncelleme, 2000 USDC teminat, 5 birim → tek işlemde **+48,94 USDC** risksiz kâr (yeni "lock" testinin tersi). `poc_n01_preopened_round_defeats_update_lock`.
+**Etki:** R-02'nin kapattığı sızıntı yolu yeniden açılır; her dönem LP'den `|Δ| × boyut` çıkarılır (boyut `max_skew`/`max_oi`'ye ölçeklenir).
+**Öneri (birini ya da birleşimini):** (a) Kilidi **veri görünür olduğunda** kur ve her `submit`'te yenile: `submit` `feed`'i `mut` alsın, `pending_since = now`; kilit yalnızca `finalize` ile (veya uzun bir üst zaman aşımı, ör. 7 gün, ve yalnızca yeni `submit` ile uzatılarak) kalksın. (b) `finalize` anında `feed.published_slot/ts` yaz; perp, `slot ≤ published_slot + K` iken artırmayı reddetsin (aynı işlemde finalize + trade engellenir). (c) `open_round`'u sınırla: dönem ayı bitmeden açılamasın veya turun `opened_ts`'i submit'lerin kilidini ayrıca belirlesin. (d) `finalize`'ı yalnızca yayıncılara aç ya da `finalize` ile aynı işlemde perp'e CPI/ixn engeli (instruction-sysvar) koy.
+
+## N-02 — Kilit sırasında bilgili çıkış eski fiyattan serbest (High)
+**Kod:** `trade()` kilitte `active=false` → reduce-only; ama azaltma/kapatma `view.value` (eski index) ile fiyatlanır. `withdraw_collateral` açık pozisyonla kilitte de çalışır (`active` kilidi içermez). Yeni değer `finalize`'dan önce `Round.values`'ta herkese açık. AUDIT R-02 notu bunu "kabul" diye bırakmıştı ("Kilit sırasında zaten açık pozisyonu kapatmak mümkündür"); ancak bu, saldırının **simetrik yarısıdır**: yeni fiyat aleyhine olan pozisyon sahibi zararı almadan çıkar, zarar LP'ye geçer.
+**PoC:** 5 birim long açık; sonraki dönem −%3 olarak 2 yayıncıdan zincirde görünür; açma reddedilir ama `close_position` başarılı; teminat 1998.25 → 1996.30 USDC (yalnızca ücret/prim), kaçınılan zarar **≈52,5 USDC**; `lp_assets` bu kadarı zarar yazmadan kalır. `poc_n02_informed_exit_during_lock`.
+**Etki:** LP'nin aylık sistematik zararı; kilit yalnızca yönü kendi lehine olanların yeni pozisyonunu engeller, aleyhine olanın çıkışını değil.
+**Öneri:** Kilit boyunca fiyat bilgisi asimetrisi kapatılmalı: (a) kilitte azaltma/kapatma/teminat çekme da reddedilsin (yalnızca `deposit_collateral` serbest; kilit zaten sınırlı süreli), veya (b) kilitte tüm işlemler bekleyen değerle (medyan) fiyatlansın/`finalize`'dan sonra uygulansın, veya (c) güncelleme-bağımlı dinamik ücret. (a) en basit ve R-02/N-01 düzeltmesiyle uyumludur. Likidasyon için N-07'ye bak.
+
+## N-03 — Havuz kapasitesi kontrolü yok, kâr sessizce kırpılır (Medium)
+**Kod:** `apply_cash` pozitif nakitte `min(cash, lp_assets)` öder ve hata vermez; `apply_trade` açılışta yalnızca `max_oi`/`max_skew` sınırlar, havuzun karşılayabilirliğini (`lp_assets` ≥ x × OI/skew) kontrol etmez. LP rezervi yalnızca **çekimde** (`check_lp_reserve`) var; dengeli defterde (skew=0) rezerv 0'dır ve LP neredeyse tamamını çekebilir.
+**PoC:** havuz ≈1 USDC; trader 1750 USDC notional açar; +%4 → beklenen kâr ≈70 USDC, `close_position` başarılı ama yalnızca **0,93 USDC** ödenir; pozisyon kapanır, fark kalıcı kaybolur (muhasebe değişmezi korunur: kayıp kullanıcıda). `poc_n03_thin_pool_clips_winner_profit`.
+**Etki:** kullanıcı fonu kaybı (karşı taraf riski kullanıcıda), ince havuzda LP çıkışı sonrası "ilk kapatan kaybeder" yarışı; havuz pozisyon boyutuna göre güvence vermez.
+**Öneri:** açılışta `lp_assets ≥ k × max(long_oi, short_oi) × index` (veya skew bazlı) şartı; kâr kırpılacaksa işlemi `PoolInsufficient` ile reddet ya da alacağı IOU olarak kaydet; `check_lp_reserve`'i brüt OI'ye (en az `max(long,short)` notional'ı × bps) bağla.
+
+## N-04 — Settle edilmemiş funding ile LP seyreltme (Medium)
+**Kod:** funding yalnızca pozisyon başına, işlem/settle anında `lp_assets`'e yansır; `pool_value_for_deposit/withdraw` birikmiş ama settle edilmemiş funding'i içermez (F-06). `settle_funding` izinsiz ve fiyatlama arası.
+**İstismar:** uzun süre tek yönlü skew → LP'ye birikmiş alacak. Saldırgan **alacak yansımadan** `lp_deposit` yapar (pay eski fiyattan), sonra herkesin pozisyonunu `settle_funding` ile settle eder; cooldown sonrası çeker ve önceki LP'lerin gelirinden orantılı pay alır. PoC (aşırı büyük OI ile, oransal): 20 gün birikmiş funding, lp2 10M USDC yatırır, 1 gün sonra çeker → **+166.075 USDC** (%1,66) kazanç; tersi yönde (LP funding öder) mevcut LP'ler erken çıkarak zarardan kaçar. `poc_n04_funding_dilution_sandwich`.
+**Etki:** LP'ler arası değer transferi; cooldown (≤30 gün param) yalnızca bekletir.
+**Öneri:** toplu bekleyen funding'i değerlemeye kat: `Market`'te `Σ size_i × last_funding_index_i` (i128) tut (pozisyon değişimlerinde güncelle) → `pending = funding_index × net_size − Σ(size_i × last_idx_i)` fiyatlamada kullan; veya `lp_deposit/withdraw` öncesi `advance_market_funding` zorunlu kıl ve aynı işlemde settle edilmemiş kısmı dikkate al.
+
+## N-05…N-09 notları
+- **N-05:** bkz. N-01 öneri (c); `open_round` için dönem başına tek yayıncı/bekleme veya kilit yalnızca `submit` ile başlasın.
+- **N-06:** `submit` düzeltmeyi desteklemiyor; öneri: yayıncı başına `update_submission` (finalize öncesi) veya admin/timelock'lu `reset_round`.
+- **N-07:** `liquidate`'e `!view.update_pending` ekle (kilit sırasında tasfiye yok) ya da tasfiye fiyatını bekleyen değerle sınırla.
+- **N-08:** kapatmada `fee > collateral` ise ücreti `min(fee, collateral)` yap (tasfiyedeki gibi), kapatma hata vermesin.
+- **N-09:** denetim akışında `/security-review` yerine elle tarama + PoC kullanıldı; depoya remote eklenince komut çalıştırılmalı.
+
+## Önceki kayıtlarla karşılaştırma (üçüncü tur)
+- R-02 "Fixed" **doğru değil**: kilit yalnızca `open_round` zaman damgasına bağlı ve yenilenmiyor (N-01); çıkış tarafı da açık (N-02). R-02 yeniden **Open (High)** sayılmalı.
+- F-06 → N-04 ile sömürülebilir kanıtlandı; F-10 → N-03 ile kullanıcı fonu kaybı etkisi gösterildi (Info → Medium önerilir).
+- Çelişki yok: F-01 düzeltmesi (yeniden okundu), vault bağışı etkisiz, hesap doğrulama (signer/owner/has_one/seeds/mint/vault), `close_position_account`, token program kimliği, aritmetik/yuvarlama yönleri, funding işaret/ölçek (elle birim analizi: `advance_funding` 1e15/1e12 ölçekleri tutarlı), `liquidate` muhasebesi (`vault == total_collateral + lp_assets` her adımda), admin/`has_one`.
+- Yazar varsayımı 1 (muhasebe değişmezi), 3, 4, 6: doğrulandı. Varsayım 2 ("azaltma/kapatma her durumda") N-02'nin kaynağı. Varsayım 7 doğru: fuzz bu bulguların hiçbirini kapsamaz (kilit/zaman/oracle akışı fuzz'da doğrudan hesap yazımıyla modelleniyor).
+- Publisher: sır yönetimi ve girdi doğrulaması yeniden okundu, yeni bulgu yok (R-08/R-09/R-10 geçerli); N-01'in kazara varyantı için publisher'ın turu yalnızca bir kez açması (`oracle.ts:46-52`) ve kilidin yenilenmemesi birlikte etkili.
+
+## Üçüncü tur düzeltme güncellemesi (2026-12-08)
+
+| ID | Yeni durum | Değişiklik |
+|---|---|---|
+| N-01 | **Fixed (doğrulanmadı: yeniden bağımsız inceleme bekliyor)** | `oracle submit`: `feed` artık `mut`; her `submit` `pending_since = now` yazar → kilit son gönderimden itibaren 24 saat sürer ve `finalize` ile kalkar; erken açılmış tur kilidi artık etkisiz bırakamaz. IDL güncellendi (`publisher/src/idl/roofline_oracle.json`, `submit.feed` writable). |
+| N-02 | **Fixed** | `perp trade()` ve `withdraw_collateral` (açık pozisyonla) kilit sırasında `UpdatePending` ile reddedilir (azaltma/kapatma dahil); `deposit_collateral` serbest. |
+| N-07 | **Fixed** | `liquidate` kilit sırasında `UpdatePending`. |
+
+Testler: `poc_n01`/`poc_n02` artık saldırının reddini doğrular (regresyon); `poc_atomic_oracle_update_frontrun` ve `poc_update_lock_expires_without_finalize` beklentisi `OracleNotActive` → `UpdatePending`. Sonuç: oracle birim 7, perp birim 23, LiteSVM oracle 27, perp 15, poc_oracle 2, poc_perp 6, poc_review3 4 geçti; `clippy --workspace --all-targets -D warnings` temiz; `anchor build` temiz.
+**Kalan/yapılmadı:** N-03, N-04, N-05, N-06, N-08 açık; Trident fuzz yeniden koşulmadı; devnet'e yeniden deploy yapılmadı (`FeedState` düzeni değişmedi ama `submit` hesap meta'sı değişti → program yeniden dağıtımı gerekir, upgrade authority Squads'ta); kilit sırasında kullanıcılar çıkamaz (24 saate kadar) — bilinçli ödünleşim. N-01 için kalan risk: kötü niyetli yayıncı her `submit` ile kilidi uzatabilir (≤ 7 yayıncı × bir kez; N-05 ile sınırlı).
+**Açık Critical: 0 · Açık High: 0 (N-01/N-02 düzeltildi, yeniden doğrulama gerekir) · Açık Medium: 2 (N-03, N-04).**
+
+## Üçüncü tur düzeltme güncellemesi 2 — N-03, N-04 (2026-12-08)
+
+| ID | Yeni durum | Değişiklik |
+|---|---|---|
+| N-03 | **Fixed (yeniden doğrulama bekliyor)** | `engine.rs`: pozisyon artıran işlem, `lp_assets ≥ POOL_COVER_BPS (%10) × büyük tarafın notional'ı` ister (`PoolInsufficient`); `apply_trade` havuzun karşılayamadığı kârı sessizce kırpmak yerine `PoolInsufficient` ile reddeder; `check_lp_reserve` aynı %10 brüt-OI örtüsünü LP çıkışında da zorlar. |
+| N-04 | **Fixed (yeniden doğrulama bekliyor)** | `Market.size_idx_sum` (Σ size×last_funding_index) eklendi; `pending_funding()` ile settle edilmemiş funding: alacak yatırım fiyatına eklenir, borç çekim değerinden düşülür; `lp_deposit/lp_withdraw` OI varken önce funding'i ilerletir. Pozisyon boyutu/son indeks değişen her yol (`settle_position_funding`, `apply_trade`, `liquidate`) toplamı günceller. |
+
+Testler: `poc_n03` artık ince havuzda açılışın reddini, havuz örtüsü sağlanınca kârın tam ödendiğini; `poc_n04` geç LP'nin önceki funding'den kazanç sağlayamadığını (−%0,09, protokol lehine yuvarlama/asimetri) doğrular; `poc_pool_empty_bricks_lp_deposits` artık ödenemeyen kârın `PoolInsufficient` ile reddini bekler. Geçti: oracle birim 7, perp birim 23, LiteSVM oracle 27, perp 15, poc_oracle 2, poc_perp 6, poc_review3 4; `clippy --workspace --all-targets -D warnings` temiz; `anchor build` temiz.
+**Ödünleşimler / kalan:** (1) `Market` düzeni değişti (yeni alan) → mevcut devnet market'i uyumsuz, yeni market + yeniden deploy gerekir; perp IDL değişti, `app/` IDL'i yeniden üretmeli. (2) Aşırı hareketle (ör. oracle %5 üstü, admin resume sonrası) kâr havuzu aşarsa kazanan kapatamaz, havuz dolana kadar bekler (kırpma yerine bekleme). (3) Trident fuzz (`trident-tests` `Market` literal/`types.rs` yeni `size_idx_sum` alanı ve yeni hata kodu için güncellenmeli) yeniden koşulmadı. (4) N-05, N-06, N-08 açık.
+**Açık Critical: 0 · Açık High: 0 · Açık Medium: 0 (N-03/N-04 düzeltildi; bağımsız yeniden doğrulama gerekir) · Açık Low: N-05, N-06, N-08.**
+
+### Fuzz ve uygulama güncellemesi (2026-12-08)
+`trident-tests/fuzz_0/types.rs` `Market.size_idx_sum` ile güncellendi (derleniyor); `app/src/idl/*.json` yeni IDL'lerle yenilendi. Trident fuzz ~11 dk (660 sn `timeout` ile kesildi, çıkış 124 = süre sonu) panik/değişmez ihlali çıktısı **vermeden** koştu; harness oracle/kilit akışını doğrudan hesap yazımıyla modellediği için N-01/N-02 kapsam dışıdır. `app/src/lib/math.ts` ön izleme matematiği yeni havuz örtüsü/funding değerlemesini henüz modellemiyor.
+
+### N-08 düzeltmesi (2026-12-08)
+| ID | Yeni durum | Değişiklik |
+|---|---|---|
+| N-08 | **Fixed** | `engine.rs apply_trade`: azaltma/kapatmada ücret `min(ücret, kalan teminat)` ile sınırlanır; zararı teminatı aşan sahip artık pozisyonu kapatabilir. Artıran işlemler tam ücreti ister. |
+
+Doğrulama: perp birim 23, LiteSVM oracle 27, perp 15, poc_oracle 2, poc_perp 6, poc_review3 4 geçti; `clippy -D warnings` temiz. **Açık Low: N-05, N-06.** Açık Critical/High/Medium yok (N-01…N-04 bağımsız yeniden doğrulama bekliyor).

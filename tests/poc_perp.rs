@@ -537,7 +537,7 @@ fn poc_atomic_oracle_update_frontrun() {
         e.trade_ix(&t, -5 * ONE),
     ];
     let payer = Keypair::from_bytes(&t.kp.to_bytes()).unwrap();
-    expect_err(send(&mut e.svm, &ixs, &payer, &[]), "OracleNotActive");
+    expect_err(send(&mut e.svm, &ixs, &payer, &[]), "UpdatePending");
     assert_eq!(e.pos(&t).size, ONE as i64);
     // ...LP moves are locked too...
     expect_err(e.lp_withdraw(&lp, 1_000_000), "UpdatePending");
@@ -561,7 +561,7 @@ fn poc_update_lock_expires_without_finalize() {
     e.deposit(&t, 2_000 * USDC).unwrap();
     e.warp(30 * DAY);
     oracle_open_submit(&mut e, &pubs[0], PERIOD + 1, None, true); // grief: open, never submit
-    expect_err(e.trade(&t, ONE), "OracleNotActive");
+    expect_err(e.trade(&t, ONE), "UpdatePending");
     e.warp(roofline_oracle::state::UPDATE_LOCK_SECS);
     e.trade(&t, ONE).unwrap();
 }
@@ -610,12 +610,8 @@ fn poc_pool_empty_bricks_lp_deposits() {
     e.trade(&t, 14 * ONE).unwrap();
     e.warp(DAY);
     e.set_oracle(IDX * 2, PERIOD + 1, e.now(), FeedStatus::Active);
-    e.close(&t).unwrap();
-    let m = e.market_state();
-    println!("RV-P4: lp_assets after = {}, shares = {}", m.lp_assets, supply(&e.svm, &e.lp_mint));
-    assert!(m.lp_assets < 20 * USDC, "pool drained down to the trade fee");
-    let c = e.user(1_000 * USDC);
-    e.lp_deposit(&c, 1_000 * USDC).unwrap(); // REFUTED: fee refills pool, deposit not bricked
+    // N-03 fix: a payout the pool cannot cover reverts instead of silently clipping the winner.
+    expect_err(e.close(&t), "PoolInsufficient");
 }
 
 /// RV-P5: pause (single admin key) blocks liquidation AND every exit path; no timelock / escape hatch.

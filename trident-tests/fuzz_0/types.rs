@@ -2402,6 +2402,8 @@ pub mod roofline_perp {
 
         pub lp_assets: u64,
 
+        pub size_idx_sum: i128,
+
         pub bump: u8,
 
         pub vault_bump: u8,
@@ -2467,6 +2469,8 @@ pub mod roofline_perp {
 
             lp_assets: u64,
 
+            size_idx_sum: i128,
+
             bump: u8,
 
             vault_bump: u8,
@@ -2529,6 +2533,8 @@ pub mod roofline_perp {
                 total_collateral,
 
                 lp_assets,
+
+                size_idx_sum,
 
                 bump,
 
