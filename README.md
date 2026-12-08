@@ -28,6 +28,7 @@ flowchart LR
 - **`programs/roofline_oracle`** — M-of-N oracle: kayıtlı yayıncılar `submit`, herkes `finalize` çağırabilir; medyan, sapma filtresi, devre kesici, timelock'lu config değişimi.
 - **`programs/roofline_perp`** — piyasa + LP vault. `mark = index × (1 + skew/skew_scale)`; funding skew'e orantılı hızla birikir. Oracle `Stale`/`Halted` iken yalnızca azaltma/kapatma. Ayrıntı: `CLAUDE.md` §5.
 - **`publisher/`** — her yayıncı kendi API anahtarı ve keypair'iyle bağımsız çalışır.
+- **`keeper/`** — tasfiye botu: açık pozisyonları tarar, bakım teminatının altına düşenler için `liquidate` çağırır ve keeper ödülünü (tasfiye ücretinin yarısı) alır. Göndermeden önce işlemi zincirdeki program mantığına karşı simüle eder; yalnızca başarılı olacaksa gönderir.
 - **`app/`** — Next.js arayüzü (İşlem, Likidite, Oracle) + sunucu tarafı faucet.
 - **`tests/`** (LiteSVM), **`trident-tests/`** (fuzz), **`audit/`** (AUDIT.md).
 
@@ -85,6 +86,14 @@ WSL'de (Rust): `CARGO_TARGET_DIR=$HOME/rl-target-main cargo test --workspace --l
 3. `npx ts-node scripts/init-feed.ts` (feed), her yayıncı için `ENV_FILE=.env.publisherN npx ts-node publisher/src/index.ts` (FRED API anahtarı `.env.publisherN` içinde, gitignored; şablon `.env.example`).
 4. `npx ts-node scripts/setup-devnet.ts` — test mint'i, piyasa ve ilk LP yatırımını (≥ 1 USDC) kurar; `config/devnet.json` ve `app/src/config/devnet.json` yazar.
 5. Doğrulama: `npx ts-node scripts/show-feed.ts` ve uçtan uca duman testi: `./app/node_modules/.bin/tsx --tsconfig app/tsconfig.json scripts/e2e-devnet.ts` (geçici cüzdan üretir, faucet → teminat → short/long aç-kapat → teminat çek → LP yatır/çek akışını devnette dener).
+
+### Keeper botu (tasfiye)
+```powershell
+npm run keeper -- --once --dry-run      # tek tarama, göndermeden raporla
+npm run keeper                          # sürekli çalışır (POLL_INTERVAL_SECS, varsayılan 15 sn)
+npm run test:keeper                     # sağlık matematiği + hata sınıflandırma testleri
+```
+Env: `SOLANA_RPC_URL`, `KEEPER_KEYPAIR_PATH` (varsayılan `keys/keeper.json`, yalnızca devnet SOL gerekir). `--aggressive` yerel süzgeci kapatıp her pozisyonu simüle eder. `scripts/keeper-demo-setup.ts` keeper cüzdanını ve ~3x long açık bir demo trader'ı hazırlar. **Sınır:** konut endeksi aylık güncellendiği için devnette tasfiye koşulu kendiliğinden oluşmaz; canlı "LIQUIDATED" çıktısı henüz devnette görülmedi. Zincir tarafındaki tasfiye mantığı LiteSVM testleriyle, keeper'ın tarama + simülasyon yolu ise devnette gerçek programa karşı doğrulandı.
 
 ## Güvenlik notları
 
