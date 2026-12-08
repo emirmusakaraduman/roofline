@@ -46,4 +46,6 @@ pub enum OracleError {
     FeedNotStale,
     #[msg("Invalid skip target (must skip at least one month, and not be in the future)")]
     InvalidSkip,
+    #[msg("Round is not finalized yet")]
+    RoundNotFinalized,
 }

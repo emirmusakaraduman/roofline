@@ -753,3 +753,72 @@ fn v04_admin_can_skip_a_stuck_stale_feed() {
     e.finalize(202701).unwrap();
     assert_eq!(e.feed_state().period, 202701);
 }
+
+#[test]
+fn param_change_is_timelocked_and_validated() {
+    let mut e = Env::new();
+    let admin = e.admin.insecure_clone();
+    let rando = e.pubs[0].insecure_clone();
+    let mk = |e: &Env, who: &Pubkey, dev: u16, chg: u16, stale: i64| {
+        e.admin_ix(
+            who,
+            roofline_oracle::instruction::ProposeParamChange {
+                max_round_deviation_bps: dev,
+                max_period_change_bps: chg,
+                max_staleness_secs: stale,
+            }
+            .data(),
+        )
+    };
+    let ix = mk(&e, &rando.pubkey(), 100, 800, 60 * DAY);
+    expect_err(e.send(ix, &rando, &[]), "ConstraintHasOne");
+    let ix = mk(&e, &admin.pubkey(), 10_001, 800, 60 * DAY);
+    expect_err(e.send(ix, &admin, &[]), "InvalidParam");
+    let ix = mk(&e, &admin.pubkey(), 100, 800, 0);
+    expect_err(e.send(ix, &admin, &[]), "InvalidParam");
+
+    let before = e.config_state();
+    let ix = mk(&e, &admin.pubkey(), 100, 800, 60 * DAY);
+    e.send(ix, &admin, &[]).unwrap();
+    expect_err(e.execute(&admin), "TimelockNotElapsed");
+    assert_eq!(e.config_state().max_period_change_bps, before.max_period_change_bps);
+    e.warp(60);
+    e.execute(&admin).unwrap();
+    let after = e.config_state();
+    assert_eq!(
+        (after.max_round_deviation_bps, after.max_period_change_bps, after.max_staleness_secs),
+        (100, 800, 60 * DAY)
+    );
+    assert_eq!(after.publishers, before.publishers);
+    assert_eq!(after.threshold, before.threshold);
+    assert!(after.pending.is_none());
+}
+
+#[test]
+fn close_round_requires_finalized_and_registered_publisher() {
+    let mut e = Env::new();
+    let close = |e: &Env, who: &Pubkey, period: u32| Instruction {
+        program_id: roofline_oracle::ID,
+        accounts: roofline_oracle::accounts::CloseRound {
+            publisher: *who,
+            config: e.config,
+            round: e.round_pda(period),
+        }
+        .to_account_metas(None),
+        data: roofline_oracle::instruction::CloseRound { _period: period }.data(),
+    };
+    e.fill(P1, &[300_000_000, 300_000_000]);
+    let p0 = e.pubs[0].insecure_clone();
+    let ix = close(&e, &p0.pubkey(), P1);
+    expect_err(e.send(ix, &p0, &[]), "RoundNotFinalized");
+    e.finalize(P1).unwrap();
+    let outsider = Keypair::new();
+    e.svm.airdrop(&outsider.pubkey(), 1_000_000_000).unwrap();
+    let ix = close(&e, &outsider.pubkey(), P1);
+    expect_err(e.send(ix, &outsider, &[]), "NotPublisher");
+    let ix = close(&e, &p0.pubkey(), P1);
+    e.send(ix, &p0, &[]).unwrap();
+    assert!(e.svm.get_account(&e.round_pda(P1)).map_or(true, |a| a.lamports == 0));
+    // a closed period can never be reopened
+    expect_err(e.open(&p0, P1), "PeriodNotNewer");
+}

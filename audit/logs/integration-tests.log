@@ -1,0 +1,323 @@
+warning: unused import: `roofline_oracle::state::Round`
+   --> poc_review3.rs:433:5
+    |
+433 | use roofline_oracle::state::Round;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated module `solana_sdk::system_instruction`: Use `solana_system_interface` crate instead
+  --> poc_review3.rs:14:5
+   |
+14 |     system_instruction,
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `solana_sdk::signature::Keypair::from_bytes`: Use Keypair::try_from(&[u8]) instead
+   --> poc_review3.rs:543:26
+    |
+543 |     let payer = Keypair::from_bytes(&t.kp.to_bytes()).unwrap();
+    |                          ^^^^^^^^^^
+
+warning: use of deprecated associated function `solana_sdk::signature::Keypair::from_bytes`: Use Keypair::try_from(&[u8]) instead
+   --> poc_review3.rs:573:26
+    |
+573 |     let payer = Keypair::from_bytes(&t.kp.to_bytes()).unwrap();
+    |                          ^^^^^^^^^^
+
+warning: function `supply` is never used
+   --> poc_review3.rs:149:4
+    |
+149 | fn supply(svm: &LiteSVM, mint: &Pubkey) -> u64 {
+    |    ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `liquidate`, `set_paused`, and `lp_pos` are never used
+   --> poc_review3.rs:312:8
+    |
+154 | impl Env {
+    | -------- methods in this implementation
+...
+312 |     fn liquidate(&mut self, keeper: &User, victim: &User) -> Result<(), String> {
+    |        ^^^^^^^^^
+...
+378 |     fn set_paused(&mut self, who: &Keypair, paused: bool) -> Result<(), String> {
+    |        ^^^^^^^^^^
+...
+411 |     fn lp_pos(&self, u: &User) -> LpPosition {
+    |        ^^^^^^
+
+warning: unused import: `FeedStatus`
+ --> poc_oracle.rs:3:41
+  |
+3 | use roofline_oracle::state::{FeedState, FeedStatus, OracleConfig, Round};
+  |                                         ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `P1` is never used
+  --> poc_oracle.rs:16:7
+   |
+16 | const P1: u32 = 202401;
+   |       ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `P2` is never used
+  --> poc_oracle.rs:17:7
+   |
+17 | const P2: u32 = 202402;
+   |       ^^
+
+warning: multiple methods are never used
+   --> poc_oracle.rs:178:8
+    |
+ 51 | impl Env {
+    | -------- methods in this implementation
+...
+178 |     fn admin_ix(&self, admin: &Pubkey, data: Vec<u8>) -> Instruction {
+    |        ^^^^^^^^
+...
+187 |     fn propose(&mut self, who: &Keypair, pubs: Vec<Pubkey>, thr: u8) -> Result<(), String> {
+    |        ^^^^^^^
+...
+197 |     fn execute(&mut self, who: &Keypair) -> Result<(), String> {
+    |        ^^^^^^^
+...
+202 |     fn resume(&mut self, who: &Keypair) -> Result<(), String> {
+    |        ^^^^^^
+...
+216 |     fn warp(&mut self, secs: i64) {
+    |        ^^^^
+...
+226 |     fn config_state(&self) -> OracleConfig {
+    |        ^^^^^^^^^^^^
+...
+230 |     fn round_state(&self, period: u32) -> Round {
+    |        ^^^^^^^^^^^
+...
+234 |     fn now(&self) -> i64 {
+    |        ^^^
+
+warning: unused import: `roofline_oracle::state::Round`
+   --> poc_review4.rs:433:5
+    |
+433 | use roofline_oracle::state::Round;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated module `solana_sdk::system_instruction`: Use `solana_system_interface` crate instead
+  --> poc_review4.rs:14:5
+   |
+14 |     system_instruction,
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `solana_sdk::signature::Keypair::from_bytes`: Use Keypair::try_from(&[u8]) instead
+   --> poc_review4.rs:579:26
+    |
+579 |     let payer = Keypair::from_bytes(&t.kp.to_bytes()).unwrap();
+    |                          ^^^^^^^^^^
+
+warning: function `supply` is never used
+   --> poc_review4.rs:149:4
+    |
+149 | fn supply(svm: &LiteSVM, mint: &Pubkey) -> u64 {
+    |    ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `withdraw`, `settle_funding`, `set_paused`, and `lp_pos` are never used
+   --> poc_review4.rs:274:8
+    |
+154 | impl Env {
+    | -------- methods in this implementation
+...
+274 |     fn withdraw(&mut self, u: &User, amount: u64) -> Result<(), String> {
+    |        ^^^^^^^^
+...
+331 |     fn settle_funding(&mut self, caller: &User, victim: &User) -> Result<(), String> {
+    |        ^^^^^^^^^^^^^^
+...
+378 |     fn set_paused(&mut self, who: &Keypair, paused: bool) -> Result<(), String> {
+    |        ^^^^^^^^^^
+...
+411 |     fn lp_pos(&self, u: &User) -> LpPosition {
+    |        ^^^^^^
+
+warning: function `update_ix` is never used
+   --> poc_review4.rs:524:4
+    |
+524 | fn update_ix(e: &Env, who: &Pubkey, period: u32, value: u64) -> Instruction {
+    |    ^^^^^^^^^
+
+   Compiling roofline_tests v0.1.0 (/mnt/c/Users/testm/Desktop/roofline/tests)
+warning: use of deprecated module `solana_sdk::system_instruction`: Use `solana_system_interface` crate instead
+  --> perp.rs:18:5
+   |
+18 |     system_instruction,
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: `roofline_tests` (test "poc_review3") generated 6 warnings (run `cargo fix --test "poc_review3" -p roofline_tests` to apply 1 suggestion)
+warning: `roofline_tests` (test "poc_oracle") generated 4 warnings (run `cargo fix --test "poc_oracle" -p roofline_tests` to apply 1 suggestion)
+warning: `roofline_tests` (test "poc_review4") generated 6 warnings (run `cargo fix --test "poc_review4" -p roofline_tests` to apply 1 suggestion)
+warning: `roofline_tests` (test "perp") generated 1 warning
+warning: use of deprecated module `solana_sdk::system_instruction`: Use `solana_system_interface` crate instead
+  --> poc_perp.rs:16:5
+   |
+16 |     system_instruction,
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `solana_sdk::signature::Keypair::from_bytes`: Use Keypair::try_from(&[u8]) instead
+   --> poc_perp.rs:539:26
+    |
+539 |     let payer = Keypair::from_bytes(&t.kp.to_bytes()).unwrap();
+    |                          ^^^^^^^^^^
+
+warning: function `balance` is never used
+   --> poc_perp.rs:146:4
+    |
+146 | fn balance(svm: &LiteSVM, token: &Pubkey) -> u64 {
+    |    ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `supply` is never used
+   --> poc_perp.rs:151:4
+    |
+151 | fn supply(svm: &LiteSVM, mint: &Pubkey) -> u64 {
+    |    ^^^^^^
+
+warning: methods `settle_funding`, `lp_pos`, and `assert_solvent` are never used
+   --> poc_perp.rs:333:8
+    |
+156 | impl Env {
+    | -------- methods in this implementation
+...
+333 |     fn settle_funding(&mut self, caller: &User, victim: &User) -> Result<(), String> {
+    |        ^^^^^^^^^^^^^^
+...
+413 |     fn lp_pos(&self, u: &User) -> LpPosition {
+    |        ^^^^^^
+...
+419 |     fn assert_solvent(&self, users: &[&User]) {
+    |        ^^^^^^^^^^^^^^
+
+warning: `roofline_tests` (test "poc_perp") generated 5 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.29s
+     Running oracle.rs (/home/emir/rl-target-tests/debug/build/roofline_tests/0f368caf2a6d18e9/out/oracle-0f368caf2a6d18e9)
+
+running 38 tests
+test n06_neg_update_after_finalize_or_without_submission ... ok
+test n06_publisher_can_correct_submission_before_finalize ... ok
+test n06_neg_outsider_cannot_update ... ok
+test feed_reads_stale_before_first_round_and_after_timeout ... ok
+test neg_double_finalize ... ok
+test neg_duplicate_submission ... ok
+test neg_fake_feed_account ... ok
+test neg_config_of_another_feed ... ok
+test neg_bad_init_params ... ok
+test full_round_finalizes_with_median ... ok
+test n06_update_does_not_rearm_the_lock ... ok
+test circuit_breaker_halts_and_only_admin_resumes ... ok
+test n05_only_the_next_month_can_be_opened ... ok
+test halt_persists_through_a_calm_round ... ok
+test five_percent_move_exactly_does_not_halt ... ok
+test close_round_requires_finalized_and_registered_publisher ... ok
+test neg_reinitialize_feed ... ok
+test neg_invalid_period_and_value ... ok
+test neg_second_proposal_while_pending_and_execute_without_proposal ... ok
+test neg_non_admin_cannot_propose_or_execute ... ok
+test neg_finalize_below_threshold ... ok
+test neg_finalize_without_agreement ... ok
+test neg_non_publisher_cannot_submit ... ok
+test neg_period_not_newer ... ok
+test neg_non_publisher_cannot_open_round ... ok
+test open_round_sets_pending_and_finalize_clears_it ... ok
+test neg_missing_publisher_signature ... ok
+test param_change_is_timelocked_and_validated ... ok
+test outlier_is_dropped_when_threshold_still_met ... ok
+test neg_proposal_with_invalid_threshold ... ok
+test removed_publishers_pending_submission_does_not_count ... ok
+test neg_submit_after_finalize ... ok
+test timelock_blocks_early_execution_then_applies ... ok
+test v01_stale_submissions_do_not_count_until_refreshed ... ok
+test two_of_three_is_enough ... ok
+test v01_fresh_submissions_inside_window_still_finalize ... ok
+test v04_admin_can_skip_a_stuck_stale_feed ... ok
+test v02_finalize_cannot_skip_a_month ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+
+     Running perp.rs (/home/emir/rl-target-tests/debug/build/roofline_tests/95ad8eade629cf14/out/perp-95ad8eade629cf14)
+
+running 16 tests
+test neg_fake_mint_and_fake_vault ... ok
+test neg_close_position_account_requires_empty ... ok
+test neg_open_interest_and_skew_caps ... ok
+test neg_market_creation_requires_oracle_admin_and_cannot_repeat ... ok
+test neg_halted_oracle_blocks_increase_and_liquidation_allows_close ... ok
+test neg_stale_oracle_blocks_increase_but_allows_reduce_and_close ... ok
+test neg_liquidating_a_healthy_or_empty_position ... ok
+test neg_lp_cooldown_cannot_be_bypassed_by_transferring_lp_tokens ... ok
+test pause_then_unpause_restores_service ... ok
+test neg_fake_oracle_accounts ... ok
+test neg_lp_rules_cooldown_reserve_and_dust ... ok
+test lp_share_price_cannot_be_inflated_by_donating_to_the_vault ... ok
+test neg_cannot_trade_or_withdraw_with_another_users_position ... ok
+test neg_pause_blocks_everything_until_unpaused ... ok
+test neg_leverage_and_margin_rules ... ok
+test full_flow_lp_trade_oracle_update_funding_liquidation_close_lp_exit ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running poc_oracle.rs (/home/emir/rl-target-tests/debug/build/roofline_tests/1f7c7e447cf44a1d/out/poc_oracle-1f7c7e447cf44a1d)
+
+running 2 tests
+test poc_future_period_rejected ... ok
+test poc_breaker_walk_limited_by_calendar ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running poc_perp.rs (/home/emir/rl-target-tests/debug/build/roofline_tests/9b15af49287961f4/out/poc_perp-9b15af49287961f4)
+
+running 6 tests
+test poc_lp_cooldown_bypass_via_share_transfer ... ok
+test poc_pool_empty_bricks_lp_deposits ... ok
+test poc_pause_locks_all_exits ... ok
+test poc_halted_feed_still_prices_close ... ok
+test poc_update_lock_expires_without_finalize ... ok
+test poc_atomic_oracle_update_frontrun ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running poc_review3.rs (/home/emir/rl-target-tests/debug/build/roofline_tests/7a16ef01683e4f5d/out/poc_review3-7a16ef01683e4f5d)
+
+running 4 tests
+test poc_n03_thin_pool_clips_winner_profit ... ok
+test poc_n04_funding_dilution_sandwich ... ok
+test poc_n02_informed_exit_during_lock ... ok
+test poc_n01_preopened_round_defeats_update_lock ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running poc_review4.rs (/home/emir/rl-target-tests/debug/build/roofline_tests/b3d24382f806f30b/out/poc_review4-b3d24382f806f30b)
+
+running 6 tests
+test native::v05_pnl_equal_to_pool_boundary ... ok
+test native::v06_fee_cap_only_bites_when_collateral_exhausted ... ok
+test native::v04_size_idx_sum_exact_and_pending_funding_consistent ... ok
+test poc_v02_bootstrap_leftover_rounds ... ok
+test poc_v01_pivotal_publisher_waits_out_lock ... ok
+test poc_v03_winner_blocked_after_lp_drain ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+

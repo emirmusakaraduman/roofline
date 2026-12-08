@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseFixed, periodFromDate, assertSubmittable, formatFixed } from "../src/fixed";
-import { pickLatest, FredSource } from "../src/source";
+import { pickLatest, FredSource, pickLatestTcmb, TcmbSource, makeSource } from "../src/source";
 import { assertDevnet, feedIdBytes } from "../src/env";
 
 test("parseFixed exact decimals", () => {
@@ -69,4 +69,37 @@ test("feedIdBytes", () => {
   assert.throws(() => feedIdBytes(""));
   assert.throws(() => feedIdBytes("x".repeat(17)));
   assert.equal(formatFixed(312_450_000n), "312.450000");
+});
+
+test("TCMB: picks newest valid month, accepts decimal comma, skips blanks", () => {
+  const items = [
+    { Tarih: "2025-8", TP_KFE_TR10: "120,5" },
+    { Tarih: "2025-9", TP_KFE_TR10: "123,25" },
+    { Tarih: "2025-10", TP_KFE_TR10: "" },
+  ];
+  const o = pickLatestTcmb(items, "TP.KFE.TR10");
+  assert.equal(o.period, 202509);
+  assert.equal(o.value, 123_250_000n);
+});
+
+test("TCMB: rejects junk values, bad dates and empty responses", () => {
+  assert.throws(() => pickLatestTcmb([{ Tarih: "2025-9", TP_KFE_TR10: "-5" }], "TP.KFE.TR10"));
+  assert.throws(() => pickLatestTcmb([{ Tarih: "2025-13", TP_KFE_TR10: "5" }], "TP.KFE.TR10"));
+  assert.throws(() => pickLatestTcmb([{ Tarih: "x", TP_KFE_TR10: "5" }], "TP.KFE.TR10"));
+  assert.throws(() => pickLatestTcmb([], "TP.KFE.TR10"));
+});
+
+test("TCMB: key goes in a header, not the URL, and is not leaked in errors", async () => {
+  let seen: { url: string; key?: string } = { url: "" };
+  const ok = (async (u: URL, init?: RequestInit) => {
+    seen = { url: String(u), key: (init?.headers as Record<string, string>).key };
+    return new Response(JSON.stringify({ items: [{ Tarih: "2025-9", TP_KFE_TR10: "100" }] }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const o = await new TcmbSource("SECRET", "TP.KFE.TR10", ok).fetchLatest();
+  assert.equal(o.period, 202509);
+  assert.equal(seen.key, "SECRET");
+  assert.ok(!seen.url.includes("SECRET"));
+  const bad = (async () => new Response("x", { status: 403 })) as unknown as typeof fetch;
+  await assert.rejects(new TcmbSource("SECRET", "TP.KFE.TR10", bad).fetchLatest(), /HTTP 403/);
+  assert.throws(() => makeSource("tcmb", {}), /TCMB_EVDS_API_KEY/);
 });

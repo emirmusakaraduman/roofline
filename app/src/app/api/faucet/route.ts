@@ -10,7 +10,23 @@ import cfg from "@/config/devnet.json";
 export const dynamic = "force-dynamic";
 const AMOUNT = 1_000n * 1_000_000n; // 1.000 test USDC
 const COOLDOWN_MS = 5 * 60 * 1000;
-const last = new Map<string, number>();
+const MAX_PER_HOUR = 60; // global cap, independent of any client-supplied header
+// Cooldowns persist across restarts (a plain file; this is a devnet-only faucet).
+const STATE_FILE = path.resolve(process.cwd(), ".faucet-state.json");
+
+type State = { wallets: Record<string, number>; recent: number[] };
+function loadState(): State {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) as State;
+  } catch {
+    return { wallets: {}, recent: [] };
+  }
+}
+function saveState(s: State, now: number) {
+  for (const [k, t] of Object.entries(s.wallets)) if (now - t > COOLDOWN_MS) delete s.wallets[k];
+  s.recent = s.recent.filter((t) => now - t < 3_600_000);
+  fs.writeFileSync(STATE_FILE, JSON.stringify(s));
+}
 
 function loadFaucet(): Keypair {
   const p = process.env.FAUCET_KEYPAIR_PATH;
@@ -29,13 +45,15 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Geçersiz cüzdan adresi" }, { status: 400 });
   }
-  const ip = (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  // x-forwarded-for is client-controlled and therefore NOT trusted: limits are per wallet plus a global cap.
   const now = Date.now();
-  for (const k of [wallet.toBase58(), `ip:${ip}`]) {
-    const t = last.get(k);
-    if (t && now - t < COOLDOWN_MS) {
-      return NextResponse.json({ error: `Çok sık istek: ${Math.ceil((COOLDOWN_MS - (now - t)) / 1000)} sn sonra tekrar deneyin` }, { status: 429 });
-    }
+  const state = loadState();
+  const t = state.wallets[wallet.toBase58()];
+  if (t && now - t < COOLDOWN_MS) {
+    return NextResponse.json({ error: `Çok sık istek: ${Math.ceil((COOLDOWN_MS - (now - t)) / 1000)} sn sonra tekrar deneyin` }, { status: 429 });
+  }
+  if (state.recent.filter((x) => now - x < 3_600_000).length >= MAX_PER_HOUR) {
+    return NextResponse.json({ error: "Faucet şu an yoğun, daha sonra tekrar deneyin" }, { status: 429 });
   }
   try {
     const faucet = loadFaucet();
@@ -53,10 +71,12 @@ export async function POST(req: Request) {
     tx.sign(faucet);
     const sig = await conn.sendRawTransaction(tx.serialize());
     await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-    last.set(wallet.toBase58(), now);
-    last.set(`ip:${ip}`, now);
+    state.wallets[wallet.toBase58()] = now;
+    state.recent.push(now);
+    saveState(state, now);
     return NextResponse.json({ signature: sig, amount: "1000" });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message.slice(0, 200) }, { status: 500 });
+    console.error("faucet error:", (e as Error).message); // ayrıntı yalnızca sunucu günlüğünde
+    return NextResponse.json({ error: "Faucet şu an kullanılamıyor" }, { status: 500 });
   }
 }

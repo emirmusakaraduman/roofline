@@ -15,12 +15,21 @@ pub enum FeedStatus {
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, PartialEq, Eq, InitSpace)]
+pub struct ParamChange {
+    pub max_round_deviation_bps: u16,
+    pub max_period_change_bps: u16,
+    pub max_staleness_secs: i64,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, PartialEq, Eq, InitSpace)]
 pub struct PendingChange {
     #[max_len(7)]
     pub publishers: Vec<Pubkey>,
     pub threshold: u8,
     /// Earliest unix timestamp at which the change may be executed.
     pub eta: i64,
+    /// Optional new risk parameters, applied together with the publisher set at execution.
+    pub params: Option<ParamChange>,
 }
 
 #[account]

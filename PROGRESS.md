@@ -1,7 +1,11 @@
 # PROGRESS
 
-## Son kontrol (2026-12-08)
-Tüm testler yeşil: 6+23 birim, 26 oracle, 15 perp entegrasyon/negatif, 8 publisher; clippy `-D warnings` temiz; açık buffer yok; `--loop` doğrulandı. **Admin multisig'e taşındı:** yeni feed `NYXRSA2` + yeni market, admin = Squads vault; 3 yayıncı yeni feed'de 202609'u kesinleştirdi (351.779522), tohum LP 10.000 USDC yatırıldı, `next build` geçti. Eski `NYXRSA` market kullanımdan kalktı (config'te `deprecated`; içindeki 10.000 USDC tohum LP'si deployer'ın, cooldown sonrası `lp_withdraw` ile çekilebilir). Kalan gerçek eksikler: gerçek Phantom/Solflare ile elle deneme, **bağımsız temiz oturum güvenlik incelemesi (mainnet öncesi zorunlu)**. Bunlar kod değil karar/ortam gerektirir.
+## Güncel durum (2026-12-08, beşinci tur sonu)
+- **Kodda:** F-05/R-04 (LP cooldown), `checked_sub`, `close_round`, `propose_param_change`, `production` özelliği (48 sa timelock), TCMB kaynağı, app lint, faucet sertleştirme, `math.ts` golden-vector testi. Detay: `audit/AUDIT.md` "Beşinci tur". Spec sapmaları (halted, update_pending, pause) gerekçeleriyle orada belgelidir.
+- **Testler:** 8 oracle + 24 perp birim; 38 oracle + 16 perp + poc entegrasyon (LiteSVM); 11 publisher; golden-vector (app); clippy `-D warnings` temiz; `next build`, `tsc`, `eslint` temiz. Fuzz (Trident, yeni kodla) 630 sn koştu, panic/invariant ihlali yok (`audit/logs/fuzz.log`, `timeout` ile kesildi). Ham çıktılar `audit/logs/`. `cargo audit`: 1 geçişli bulgu (RUSTSEC-2026-0620, curve25519-dalek AVX-512; SBF'te kullanılmaz, kabul).
+- **Devnet:** repodaki kodla AYNI (2026-12-08 yükseltildi). Programlar Squads ile yükseltildi (tx #13 oracle, #14 perp), yeni feed `NYXRSA4` + market kuruldu (adresler `config/devnet.json`, README), 202609 = 351.779522 kesinleşti, `e2e-devnet` GEÇTİ. Eski `NYXRSA`/`NYXRSA2`/`NYXRSA3` feed/marketleri yeni `OracleConfig`/`LpPosition` düzeniyle uyumsuz, kullanımdan kalktı; eski marketlerdeki tohum LP'ler (deployer'ın) bu yüzden çekilemeyebilir (devnet test parası).
+- **Admin:** yeni feed/market admin'i Squads vault'udur (Faz 6'daki "tek anahtar" notu eski feed `NYXRSA`/`NYXRSA2` içindi). Üç üye anahtarı aynı makinede (demo).
+- **Gerçekten kalanlar (karar/ortam gerektirir):** gerçek Phantom/Solflare ile elle deneme; bağımsız temiz oturum incelemesi ve bağımsız denetim firması (mainnet öncesi şart); ayrı sahipli multisig üyeleri; TCMB kaynağı canlı EVDS'ye karşı denenmedi.
 
 ## Faz 7 — README, mimari diyagram, demo (durum: TAMAM)
 
@@ -39,10 +43,10 @@ Tüm testler yeşil: 6+23 birim, 26 oracle, 15 perp entegrasyon/negatif, 8 publi
 
 ---
 
-## Faz 5 — İç güvenlik incelemesi (durum: TAMAM, ANCAK tam bağımsız değil — açık Critical/High yok)
+## Faz 5 — İç güvenlik incelemesi (durum: TAMAM, ANCAK tam bağımsız değil — açık Critical/High yok; F-03 devnette kapandı, bkz. aşağıdaki güncellemeler)
 
 - Kullanıcı incelemeyi kodu yazan oturumun yapmasına izin verdi (CLAUDE.md §7.6 ayrı temiz oturum ister). `audit/AUDIT.md` bunu açıkça belirtir; gerçek bağımsız ikinci tur (`audit/REVIEW_BRIEF.md`) mainnet öncesi zorunlu.
-- Bulgular: 14 madde; **Critical 0, High 0**, Medium 4 (F-01 düzeltildi; F-02, F-04 kabul; F-03 açık: tek anahtarlı admin/upgrade authority, Faz 7 öncesi multisig).
+- Bulgular: 14 madde; **Critical 0, High 0**, Medium 4 (F-01 düzeltildi; F-02, F-04 kabul; F-03 sonradan devnette Squads 2-of-3 ile kapandı).
 - **Düzeltme (F-01):** LP ilk yatırım ≥ 1 USDC (`MIN_FIRST_DEPOSIT`, `FirstDepositTooSmall`). Birim + entegrasyon testi güncellendi; 23 perp birim + 15 perp entegrasyon + oracle testleri yeşil, perp .so yeniden derlendi.
 - Önerilen iyileştirmeler (uygulanmadı): oracle `period ≤ yyyymm(now)` üst sınırı (F-07); yayın gününde reduce-only penceresi (F-02).
 
@@ -186,3 +190,6 @@ Kilit 7 gün, taze gönderim kuralı, `finalize` ay kuralı. Oracle (tx #9) ve p
 
 ## V-03 / V-04 / V-07 kodda kapandı (2026-12-08) — DEVNETE DEPLOY EDİLMEDİ
 Örtü %20, `skip_period`, `max_oi*2<=skew_scale`; tüm testler, clippy ve fuzz yeşil. **Bekleyen:** oracle + perp devnet yükseltmesi (devnet RPC `write-buffer`'ta "Max retries exceeded" verdi; tekrar denenecek), ardından `e2e-devnet`. Devnette hâlâ V-01/V-02 sürümü çalışıyor.
+
+## Devnet yükseltmesi (2026-12-08, TAMAMLANDI)
+SBPF v3 derlendi; `ProgramData` 10240 B genişletildi; oracle/perp buffer'ları özel Helius devnet RPC'siyle `write-buffer --use-rpc` yazıldı (herkese açık RPC ve TPU yolu "Max retries exceeded" veriyordu); buffer yetkisi vault'a verilip Squads ile yükseltildi (oracle tx #13, perp tx #14; #14 ikinci onay/execute'u elle tamamlandı). Yeni feed `NYXRSA4` (admin = vault, tx #15), yayıncılar 202609'u kesinleştirdi, market (tx #16) + 10.000 USDC tohum LP, `e2e-devnet` geçti. RPC adresi `.env.rpc` içinde (gitignored, repoda yok). Not: tampon kirası vault'ta birikir (`scripts/vault-transfer.ts`).

@@ -94,5 +94,8 @@ pub struct LpPosition {
     pub market: Pubkey,
     pub owner: Pubkey,
     pub last_deposit_ts: i64,
+    /// Shares credited to THIS position. Withdrawals are capped by it, so LP tokens
+    /// transferred to another wallet cannot bypass the deposit cooldown.
+    pub shares: u64,
     pub bump: u8,
 }

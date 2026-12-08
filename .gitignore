@@ -13,3 +13,6 @@ keys/
 *-keypair.json
 *.pem
 *.tsbuildinfo
+*.log
+.faucet-state.json
+!audit/logs/*.log

@@ -37,13 +37,13 @@ flowchart LR
 |---|---|
 | `roofline_oracle` programı | `AVoNFULDAHZiAmpkz9RzkN4ELeeNZU2FoRLR1hBQRsrq` |
 | `roofline_perp` programı | `8oTayAzX6HyDjVDkQZjsTCYSM7zJj2eJ3fF9reB9ue8i` |
-| Oracle config (feed `NYXRSA3`) | `AhyFmSQ2BfyGeV9sW9uZsF1PTAv1uLNBaxudoVLb9Eek` |
-| Oracle feed | `3611q8Sr4ZbtoXd1hSyetQS58Tanub99qASy4tipR7mS` |
+| Oracle config (feed `NYXRSA4`) | `FQkdL9QceK2ukvBdRZChhEznrU6S7UexVTWvgjm3z1Cg` |
+| Oracle feed | `HJAbQc9QmwwBPS1bbC23zeM14FhFxLPAxgSDtksp6wq1` |
 | Test USDC mint | `7qVYzJBZP2BkowXMaLDRb7qqRD2AruzeSsfGSj5pHPQW` |
-| Piyasa | `3xEUD9HqvY439ot6Umh9EsnbUkpBkpCWaAdtafYFsoh` |
-| Vault | `G3ydmbbXhPKbDUew1BwshkAUAtQGPayvnv71mVQUENcM` |
+| Piyasa | `9nLiMacRE7yar2TUwg7sSC4JYa3ifLPHp51WcUauijzR` |
+| Vault | `6iaXDJPCYQwTRwtknvFEsCgPSaX2qXCwjv9eVj1vbjX5` |
 | Squads multisig (2-of-3) / vault (upgrade authority) | `Pc44JAFCbfX8ScWAkkjmaL3XhpD7nypQfQnQteABwyX` / `AzHKwxiaQuwQAK4Desa2SBfwVsv1S8RDxHrTo7XvFiW7` |
-| LP payı mint'i | `AnaFFys7XowmxQN2heCzrua7WVkPWPBLo45AmQ8aM1C` |
+| LP payı mint'i | `AToRDNxNMww4rhQ8UWUDLHHV2b5m6eBsBNgFnKNAydaj` |
 
 Tüm adresler `config/devnet.json` içindedir (sır içermez; arayüz kopyası `app/src/config/devnet.json`). Zincirdeki son dönem: **202609 = 351,779522**.
 
@@ -74,6 +74,8 @@ npm install                       # kök: publisher + scriptler
 npm run test:publisher            # 8 birim testi
 ```
 
+Arayüz: `cd app && npm run lint && npm run typecheck && npm run test:golden` (`math.ts` ile Rust matematiğinin ortak test vektörleri). TCMB kaynağı (`INDEX_SOURCE=tcmb`, `TCMB_EVDS_API_KEY`, varsayılan seri `TP.KFE.TR10`) yalnızca sabit yanıtlarla test edildi, canlı EVDS'ye karşı denenmedi. Mainnet-benzeri derleme: oracle `--features production` (timelock ≥ 48 saat).
+
 WSL'de (Rust): `CARGO_TARGET_DIR=$HOME/rl-target-main cargo test --workspace --lib`; `anchor build`; `cd tests && cargo test --test oracle --test perp`. Fuzz: `fuzz/README.md`. Statik: `cargo clippy --workspace --all-targets -- -D warnings`, `cargo audit`. **`cargo update` çalıştırmayın**: `Cargo.lock` SBF araç zinciri için sabitlenmiştir.
 
 ### 3. Sıfırdan devnet kurulumu (kendi anahtarlarınızla)
@@ -87,7 +89,7 @@ WSL'de (Rust): `CARGO_TARGET_DIR=$HOME/rl-target-main cargo test --workspace --l
 ## Güvenlik notları
 
 - İç denetim bulguları `audit/AUDIT.md`: açık Critical/High yok. **F-03 devnette kapandı:** oracle config + market admin'i ve iki programın upgrade authority'si Squads v4 2-of-3 vault'una devredildi (`config/multisig.json`, kurulum `scripts/setup-multisig.ts`); ancak oracle/market `admin` anahtarı hâlâ tek ve mevcut tasarımda değiştirilemez, üç multisig üyesinin anahtarı da aynı makinededir. Mainnet öncesi zorunlu.
-- Faucet mint authority anahtarı sunucu tarafındadır; faucet cüzdan ve IP başına 5 dk bekleme uygular. Yalnızca test mint'ini basar.
+- Faucet mint authority anahtarı sunucu tarafındadır; faucet cüzdan başına 5 dk bekleme (kalıcı, `.faucet-state.json`) ve saatte 60 istek genel sınırı uygular; `x-forwarded-for` başlığına güvenilmez. Yalnızca test mint'ini basar. **Faucet yalnızca yerel/devnet demosu içindir; mint authority anahtarı olan bir sunucuya deploy edilmemelidir.**
 - Endeks aylık yayınlanır; FRED'de görünüp zincire gelmeden önce eski fiyattan işlem açılabilir (F-02, kabul edilen yapısal risk).
 
 Demo senaryosu: [`DEMO.md`](DEMO.md). İlerleme: [`PROGRESS.md`](PROGRESS.md).

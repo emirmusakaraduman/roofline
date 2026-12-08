@@ -863,3 +863,27 @@ fn lp_share_price_cannot_be_inflated_by_donating_to_the_vault() {
     e.lp_deposit(&lp2, 1_000 * USDC).unwrap();
     assert!(balance(&e.svm, &lp2.lp_token) > 900 * USDC);
 }
+
+#[test]
+fn neg_lp_cooldown_cannot_be_bypassed_by_transferring_lp_tokens() {
+    let mut e = Env::new();
+    let lp = e.user(10_000 * USDC);
+    let accomplice = e.user(0);
+    e.lp_deposit(&lp, 1_000 * USDC).unwrap();
+    let shares = balance(&e.svm, &lp.lp_token);
+    // move the LP tokens to a fresh wallet whose LpPosition has last_deposit_ts == 0
+    let ix = spl_token::instruction::transfer(&spl_token::ID, &lp.lp_token, &accomplice.lp_token, &lp.kp.pubkey(), &[], shares).unwrap();
+    send(&mut e.svm, &[ix], &lp.kp.insecure_clone(), &[]).unwrap();
+    // the recipient holds the tokens but has no shares credited on its own position
+    expect_err(e.lp_withdraw(&accomplice, shares), "InsufficientShares");
+    // the depositor no longer holds the tokens either, and the cooldown still binds the position
+    expect_err(e.lp_withdraw(&lp, shares), "CooldownActive");
+    e.warp(3_600);
+    expect_err(e.lp_withdraw(&lp, shares), "InsufficientShares");
+    expect_err(e.lp_withdraw(&accomplice, shares), "InsufficientShares");
+    // tokens sent back: the depositor's own cooldown applies, then the withdrawal works
+    let back = spl_token::instruction::transfer(&spl_token::ID, &accomplice.lp_token, &lp.lp_token, &accomplice.kp.pubkey(), &[], shares).unwrap();
+    send(&mut e.svm, &[back], &accomplice.kp.insecure_clone(), &[]).unwrap();
+    e.lp_withdraw(&lp, shares).unwrap();
+    assert_eq!(e.lp_pos(&lp).shares, 0);
+}

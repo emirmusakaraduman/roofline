@@ -5,8 +5,9 @@ import { useConnection } from "@solana/wallet-adapter-react";
 import { Activity, ArrowDownRight, ArrowUpRight, House, Wallet } from "lucide-react";
 import WalletButton from "@/components/WalletButton";
 import IndexChart from "@/components/IndexChart";
+import Skeleton from "@/components/Skeleton";
 import { useRoofline } from "@/lib/useRoofline";
-import { ata, ixClose, ixClosePositionAccount, ixCreateAta, ixDeposit, ixInitPosition, ixTrade, ixWithdraw } from "@/lib/chain";
+import { ixClose, ixClosePositionAccount, ixCreateAta, ixDeposit, ixInitPosition, ixTrade, ixWithdraw } from "@/lib/chain";
 import { KEYS } from "@/lib/config";
 import { dur, fmt6, parse6, periodLabel, price, usdc, E6 } from "@/lib/format";
 import { dailyRate6, equity, fundingOwed, liquidationPrice, markPrice, maintRequired, maxWithdrawable, notionalUp, pnl, previewTrade, projectFunding, skewOf } from "@/lib/math";
@@ -36,7 +37,7 @@ export default function TradePage() {
   }, [snap]);
 
   if (error && !snap) return <div className="panel empty">Zincir verisi okunamadı: {error}</div>;
-  if (!snap || !view) return <div className="skeleton">Piyasa yükleniyor…</div>;
+  if (!snap || !view) return <Skeleton label="Piyasa yükleniyor…" />;
   const { m, index, mark, rate, owed, pos, active } = view;
   const user = snap.user;
   const cur = pos ?? { size: 0n, entryPrice: 0n, collateral: 0n, lastFundingIndex: 0n };

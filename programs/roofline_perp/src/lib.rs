@@ -151,7 +151,7 @@ pub mod roofline_perp {
             require!(!view.update_pending, PerpError::UpdatePending);
         }
         engine::check_withdraw(m, p, amount, view.value)?;
-        p.collateral -= amount; // check_withdraw guarantees amount <= collateral
+        p.collateral = p.collateral.checked_sub(amount).ok_or(PerpError::MathOverflow)?;
         m.total_collateral = m.total_collateral.checked_sub(amount).ok_or(PerpError::MathOverflow)?;
 
         let cfg = m.oracle_config;
@@ -245,6 +245,7 @@ pub mod roofline_perp {
         l.market = ctx.accounts.market.key();
         l.owner = ctx.accounts.owner.key();
         l.last_deposit_ts = 0;
+        l.shares = 0;
         l.bump = ctx.bumps.lp_position;
         Ok(())
     }
@@ -264,6 +265,12 @@ pub mod roofline_perp {
         let shares = engine::shares_for_deposit(m, amount, ctx.accounts.lp_mint.supply, view.value)?;
         engine::apply_lp_deposit(m, amount)?;
         ctx.accounts.lp_position.last_deposit_ts = now;
+        ctx.accounts.lp_position.shares = ctx
+            .accounts
+            .lp_position
+            .shares
+            .checked_add(shares)
+            .ok_or(PerpError::MathOverflow)?;
 
         token::transfer(
             CpiContext::new(
@@ -306,6 +313,7 @@ pub mod roofline_perp {
             .ok_or(PerpError::MathOverflow)?;
         require!(now >= unlock, PerpError::CooldownActive);
         require!(shares <= ctx.accounts.owner_lp_token.amount, PerpError::InsufficientShares);
+        require!(shares <= ctx.accounts.lp_position.shares, PerpError::InsufficientShares);
 
         let view = oracle_view(&ctx.accounts.oracle_config, &ctx.accounts.oracle_feed, now);
         if m.long_oi != 0 || m.short_oi != 0 {
@@ -319,6 +327,12 @@ pub mod roofline_perp {
         require!(amount > 0, PerpError::ZeroAmount);
         engine::check_lp_reserve(m, amount, view.value)?;
         engine::apply_lp_withdraw(m, amount)?;
+        ctx.accounts.lp_position.shares = ctx
+            .accounts
+            .lp_position
+            .shares
+            .checked_sub(shares)
+            .ok_or(PerpError::InsufficientShares)?;
 
         token::burn(
             CpiContext::new(

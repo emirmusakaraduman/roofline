@@ -1601,6 +1601,14 @@
             "type": "i64"
           },
           {
+            "name": "shares",
+            "docs": [
+              "Shares credited to THIS position. Withdrawals are capped by it, so LP tokens",
+              "transferred to another wallet cannot bypass the deposit cooldown."
+            ],
+            "type": "u64"
+          },
+          {
             "name": "bump",
             "type": "u8"
           }
@@ -1904,6 +1912,26 @@
       }
     },
     {
+      "name": "ParamChange",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "max_round_deviation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_period_change_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_staleness_secs",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "PendingChange",
       "type": {
         "kind": "struct",
@@ -1924,6 +1952,19 @@
               "Earliest unix timestamp at which the change may be executed."
             ],
             "type": "i64"
+          },
+          {
+            "name": "params",
+            "docs": [
+              "Optional new risk parameters, applied together with the publisher set at execution."
+            ],
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "ParamChange"
+                }
+              }
+            }
           }
         ]
       }

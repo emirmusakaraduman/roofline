@@ -584,7 +584,7 @@ fn poc_halted_feed_still_prices_close() {
     assert_eq!(e.market_state().lp_assets, pool_before);
 }
 
-/// RV-P3: LP cooldown is per-wallet; LP shares are plain SPL tokens, so transferring them to a fresh wallet skips it.
+/// RV-P3 (FIXED): LP cooldown was per-wallet and LP shares are plain SPL tokens; the bypass is now refused.
 #[test]
 fn poc_lp_cooldown_bypass_via_share_transfer() {
     let mut e = Env::new();
@@ -595,8 +595,8 @@ fn poc_lp_cooldown_bypass_via_share_transfer() {
     let admin_payer = a.kp.insecure_clone();
     let ix = spl_token::instruction::transfer(&spl_token::ID, &a.lp_token, &b.lp_token, &a.kp.pubkey(), &[], 1_000 * USDC).unwrap();
     send(&mut e.svm, &[ix], &admin_payer, &[]).unwrap();
-    e.lp_withdraw(&b, 1_000 * USDC).unwrap(); // b's lp_position.last_deposit_ts == 0
-    println!("RV-P3: cooldown bypassed");
+    // FIXED (R-04/F-05): withdrawals are capped by the shares credited to the wallet's own LpPosition.
+    expect_err(e.lp_withdraw(&b, 1_000 * USDC), "InsufficientShares");
 }
 
 /// RV-P4 (REFUTED hypothesis): pool drain to 0 does not brick deposits because the trade fee is added after the payout.

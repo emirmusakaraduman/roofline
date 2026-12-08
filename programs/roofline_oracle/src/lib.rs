@@ -225,6 +225,33 @@ pub mod roofline_oracle {
             publishers: new_publishers,
             threshold: new_threshold,
             eta,
+            params: None,
+        });
+        Ok(())
+    }
+
+    /// Timelocked change of the risk parameters; the publisher set and threshold stay as they are now.
+    pub fn propose_param_change(
+        ctx: Context<AdminConfig>,
+        max_round_deviation_bps: u16,
+        max_period_change_bps: u16,
+        max_staleness_secs: i64,
+    ) -> Result<()> {
+        let config = &mut ctx.accounts.config;
+        require!(config.pending.is_none(), OracleError::ChangeAlreadyPending);
+        require!(
+            max_round_deviation_bps <= 10_000 && max_period_change_bps <= 10_000 && max_staleness_secs > 0,
+            OracleError::InvalidParam
+        );
+        let eta = Clock::get()?
+            .unix_timestamp
+            .checked_add(config.timelock_secs)
+            .ok_or(OracleError::MathOverflow)?;
+        config.pending = Some(PendingChange {
+            publishers: config.publishers.clone(),
+            threshold: config.threshold,
+            eta,
+            params: Some(ParamChange { max_round_deviation_bps, max_period_change_bps, max_staleness_secs }),
         });
         Ok(())
     }
@@ -237,6 +264,11 @@ pub mod roofline_oracle {
         validate_publisher_set(&pending.publishers, pending.threshold)?;
         config.publishers = pending.publishers;
         config.threshold = pending.threshold;
+        if let Some(pc) = pending.params {
+            config.max_round_deviation_bps = pc.max_round_deviation_bps;
+            config.max_period_change_bps = pc.max_period_change_bps;
+            config.max_staleness_secs = pc.max_staleness_secs;
+        }
         config.pending = None;
         Ok(())
     }
@@ -263,6 +295,17 @@ pub mod roofline_oracle {
         require!(skip_to >= next, OracleError::InvalidSkip);
         feed.period = skip_to;
         feed.pending_since = 0; // any round for a skipped period is dead
+        Ok(())
+    }
+
+    /// A registered publisher reclaims the rent of a finalized round. Safe: `open_round` only accepts periods
+    /// newer than the feed's last finalized period, so a closed round can never be recreated.
+    pub fn close_round(ctx: Context<CloseRound>, _period: u32) -> Result<()> {
+        require!(
+            ctx.accounts.config.publishers.contains(&ctx.accounts.publisher.key()),
+            OracleError::NotPublisher
+        );
+        require!(ctx.accounts.round.finalized, OracleError::RoundNotFinalized);
         Ok(())
     }
 
@@ -349,6 +392,21 @@ pub struct Finalize<'info> {
     pub feed: Account<'info, FeedState>,
     #[account(
         mut,
+        seeds = [b"round", config.feed_id.as_ref(), &period.to_le_bytes()], bump = round.bump,
+        has_one = config
+    )]
+    pub round: Account<'info, Round>,
+}
+
+#[derive(Accounts)]
+#[instruction(period: u32)]
+pub struct CloseRound<'info> {
+    #[account(mut)]
+    pub publisher: Signer<'info>,
+    #[account(seeds = [b"config", config.feed_id.as_ref()], bump = config.bump)]
+    pub config: Account<'info, OracleConfig>,
+    #[account(
+        mut, close = publisher,
         seeds = [b"round", config.feed_id.as_ref(), &period.to_le_bytes()], bump = round.bump,
         has_one = config
     )]

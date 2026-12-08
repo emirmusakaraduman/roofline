@@ -2,12 +2,14 @@
   "name": "roofline-app",
   "version": "0.1.0",
   "private": true,
-  "description": "Roofline arayüzü — denetlenmemiş, yalnızca devnet",
+  "description": "Roofline arayÃ¼zÃ¼ â€” denetlenmemiÅŸ, yalnÄ±zca devnet",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:golden": "node --require tsx/cjs --test src/lib/math.golden.test.ts",
+    "lint": "eslint src"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
@@ -24,9 +26,12 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^15.1.0",
     "tsx": "^4.23.15",
     "typescript": "^5.4.0"
   }

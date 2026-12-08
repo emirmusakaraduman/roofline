@@ -1,0 +1,41 @@
+    Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+      Loaded 1629 security advisories (from /home/emir/.cargo/advisory-db)
+    Updating crates.io index
+    Scanning Cargo.lock for vulnerabilities (270 crate dependencies)
+Crate:     curve25519-dalek
+Version:   4.1.3
+Title:     Scalar Multiplication Arithmetic Bug in AVX-512 Backend
+Date:      2026-11-29
+ID:        RUSTSEC-2026-0620
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0620
+Solution:  Upgrade to >=5.1.0 (patched)
+
+Crate:     bincode
+Version:   1.3.3
+Warning:   unmaintained
+Title:     Bincode is unmaintained
+Date:      2025-12-16
+ID:        RUSTSEC-2025-0141
+URL:       https://rustsec.org/advisories/RUSTSEC-2025-0141
+Solution:  No fixed upgrade is available!
+
+Crate:     libsecp256k1
+Version:   0.6.0
+Warning:   unmaintained
+Title:     libsecp256k1 is unmaintained
+Date:      2025-01-14
+ID:        RUSTSEC-2025-0161
+URL:       https://rustsec.org/advisories/RUSTSEC-2025-0161
+Solution:  No fixed upgrade is available!
+
+Crate:     rand
+Version:   0.7.3
+Warning:   unsound
+Title:     Rand is unsound with a custom logger using `rand::rng()`
+Date:      2026-04-09
+ID:        RUSTSEC-2026-0097
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0097
+Solution:  Upgrade to >=0.10.1 OR <0.10.0, >=0.9.3 OR <0.9.0, >=0.8.6 (patched)
+
+error: 1 vulnerability found!
+warning: 3 allowed warnings found

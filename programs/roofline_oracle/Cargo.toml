@@ -11,6 +11,7 @@ name = "roofline_oracle"
 
 [features]
 default = []
+production = []
 cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-idl = []

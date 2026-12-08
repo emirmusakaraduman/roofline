@@ -55,6 +55,89 @@
       "args": []
     },
     {
+      "name": "close_round",
+      "docs": [
+        "A registered publisher reclaims the rent of a finalized round. Safe: `open_round` only accepts periods",
+        "newer than the feed's last finalized period, so a closed round can never be recreated."
+      ],
+      "discriminator": [
+        149,
+        14,
+        81,
+        88,
+        230,
+        226,
+        234,
+        37
+      ],
+      "accounts": [
+        {
+          "name": "publisher",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          },
+          "relations": [
+            "round"
+          ]
+        },
+        {
+          "name": "round",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              },
+              {
+                "kind": "arg",
+                "path": "period"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "_period",
+          "type": "u32"
+        }
+      ]
+    },
+    {
       "name": "execute_config_change",
       "discriminator": [
         100,
@@ -465,6 +548,69 @@
         {
           "name": "new_threshold",
           "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "propose_param_change",
+      "docs": [
+        "Timelocked change of the risk parameters; the publisher set and threshold stay as they are now."
+      ],
+      "discriminator": [
+        83,
+        77,
+        9,
+        159,
+        203,
+        217,
+        134,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.feed_id",
+                "account": "OracleConfig"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_round_deviation_bps",
+          "type": "u16"
+        },
+        {
+          "name": "max_period_change_bps",
+          "type": "u16"
+        },
+        {
+          "name": "max_staleness_secs",
+          "type": "i64"
         }
       ]
     },
@@ -1007,6 +1153,11 @@
       "code": 6021,
       "name": "InvalidSkip",
       "msg": "Invalid skip target (must skip at least one month, and not be in the future)"
+    },
+    {
+      "code": 6022,
+      "name": "RoundNotFinalized",
+      "msg": "Round is not finalized yet"
     }
   ],
   "types": [
@@ -1187,6 +1338,26 @@
       }
     },
     {
+      "name": "ParamChange",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "max_round_deviation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_period_change_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_staleness_secs",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "PendingChange",
       "type": {
         "kind": "struct",
@@ -1207,6 +1378,19 @@
               "Earliest unix timestamp at which the change may be executed."
             ],
             "type": "i64"
+          },
+          {
+            "name": "params",
+            "docs": [
+              "Optional new risk parameters, applied together with the publisher set at execution."
+            ],
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "ParamChange"
+                }
+              }
+            }
           }
         ]
       }

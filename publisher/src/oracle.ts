@@ -33,6 +33,12 @@ export type PublishResult =
   | { kind: "submitted"; period: number; finalized: boolean; submissions: number; threshold: number }
   | { kind: "already-submitted"; period: number; finalized: boolean; submissions: number; threshold: number };
 
+/**
+ * Mirrors programs/roofline_oracle `UPDATE_LOCK_SECS` (7 days, a program constant, not on-chain config):
+ * submissions older than that are ignored by finalize, so refresh them 2 days earlier. Update both together.
+ */
+export const REFRESH_AFTER_SECS = 5 * 86_400;
+
 export class OracleClient {
   readonly program: ReturnType<typeof makeProgram>;
   readonly keys: ReturnType<typeof pdas>;
@@ -70,7 +76,7 @@ export class OracleClient {
     const myIdx = (r.submitters as PublicKey[]).findIndex((k) => k.equals(me));
     const mine = myIdx >= 0;
     // V-01: finalize ignores submissions older than the lock window (7 days); refresh mine well before that.
-    const STALE_AFTER_SECS = 5 * 86_400;
+    const STALE_AFTER_SECS = REFRESH_AFTER_SECS;
     const ageSecs = mine ? Math.floor(Date.now() / 1000) - ((r.times as BN[])[myIdx]?.toNumber() ?? 0) : 0;
     if (mine && !(r.finalized as boolean) && ((r.values as BN[])[myIdx].toString() !== value.toString() || ageSecs > STALE_AFTER_SECS)) {
       // N-06: correct (or refresh) my earlier submission (does not re-arm the lock).

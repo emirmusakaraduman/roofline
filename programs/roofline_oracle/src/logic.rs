@@ -5,7 +5,11 @@ use anchor_lang::prelude::*;
 
 /// Sanity upper bound on a submitted value (1e9 index points at 1e6 scale).
 pub const MAX_VALUE: u64 = 1_000_000_000_000_000;
-/// Shortest timelock accepted at feed creation.
+/// Shortest timelock accepted at feed creation. The `production` feature enforces the 48 h default of the
+/// spec; the devnet build keeps 60 s so the demo can show a timelock quickly.
+#[cfg(feature = "production")]
+pub const MIN_TIMELOCK_SECS: i64 = 48 * 3_600;
+#[cfg(not(feature = "production"))]
 pub const MIN_TIMELOCK_SECS: i64 = 60;
 
 /// Median; even counts average the two middle values (floor).

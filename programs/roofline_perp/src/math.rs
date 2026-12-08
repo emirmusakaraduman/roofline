@@ -229,4 +229,62 @@ mod tests {
         // negative rate: longs receive, rounded toward zero (<= exact)
         assert!(funding_owed(1, -1, 0).unwrap() <= 0);
     }
+
+    /// Golden vectors shared with the app's BigInt port (app/src/lib/math.ts, `npm run test:golden`).
+    /// `REGEN_GOLDEN=1 cargo test golden` rewrites tests/golden/math_vectors.json.
+    #[test]
+    fn golden_vectors_match_app_port() {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move |m: i128| -> i128 {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 11) as i128) % m
+        };
+        let mut rows: Vec<String> = Vec::new();
+        for i in 0..60 {
+            let a = next(2_000_000_000_000) - 1_000_000_000_000;
+            let b = next(1_000_000_000) - 400_000_000;
+            let c = 1 + next(1_000_000_000_000);
+            let up = i % 2 == 0;
+            rows.push(format!(r#"["mulDiv","{a}","{b}","{c}",{up},"{}"]"#, mul_div(a, b, c, up).unwrap()));
+        }
+        for _ in 0..40 {
+            let size = next(4_000_000_000) - 2_000_000_000;
+            let entry = 1 + next(900_000_000) as u64;
+            let price = 1 + next(900_000_000) as u64;
+            rows.push(format!(r#"["pnl","{size}","{entry}","{price}","{}"]"#, position_pnl(size, entry, price).unwrap()));
+            let sa = size.abs();
+            rows.push(format!(r#"["notionalUp","{sa}","{price}","{}"]"#, notional_up(sa, price).unwrap()));
+            let bps = (next(10_001)) as u16;
+            rows.push(format!(r#"["bpsUp","{sa}","{bps}","{}"]"#, bps_up(sa, bps).unwrap()));
+        }
+        for i in 0..40 {
+            let index = 100_000_000 + next(800_000_000) as u64;
+            let scale = 1_000_000 + next(9_000_000_000) as u64;
+            let before = next(2 * scale as i128) - scale as i128;
+            let after = next(2 * scale as i128) - scale as i128;
+            let up = i % 2 == 0;
+            let r = fill_price(index, before, after, scale, up).unwrap();
+            rows.push(format!(r#"["fillPrice","{index}","{before}","{after}","{scale}",{up},"{r}"]"#));
+        }
+        for _ in 0..40 {
+            let size = next(4_000_000_000) - 2_000_000_000;
+            let last = next(1_000_000_000_000_000_000_000);
+            let now = last + next(2_000_000_000_000_000_000_000) - 500_000_000_000_000_000_000;
+            rows.push(format!(r#"["fundingOwed","{size}","{now}","{last}","{}"]"#, funding_owed(size, now, last).unwrap()));
+        }
+        let json = format!("[
+  {}
+]
+", rows.join(",
+  "));
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/math_vectors.json");
+        if std::env::var("REGEN_GOLDEN").is_ok() {
+            std::fs::write(path, &json).unwrap();
+        }
+        let on_disk = std::fs::read_to_string(path).expect("run once with REGEN_GOLDEN=1");
+        assert_eq!(on_disk.replace("
+
+", "
+"), json, "program math changed: regenerate golden vectors");
+    }
 }

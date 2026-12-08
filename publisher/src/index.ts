@@ -31,14 +31,19 @@ async function main() {
   dotenv.config({ path: process.env.ENV_FILE ?? ".env" });
   const loop = process.argv.includes("--loop");
   const intervalMs = Number(process.env.POLL_INTERVAL_SECS ?? 3600) * 1000;
+  let failures = 0;
   do {
     try {
       await runOnce();
+      failures = 0;
     } catch (e) {
+      failures += 1;
       console.error("publish failed:", (e as Error).message);
       if (!loop) process.exitCode = 1;
     }
-    if (loop) await new Promise((r) => setTimeout(r, intervalMs));
+    // Exponential backoff after consecutive failures (capped at 6x the normal interval).
+    const wait = intervalMs * Math.min(2 ** Math.max(failures - 1, 0), 6);
+    if (loop) await new Promise((r) => setTimeout(r, wait));
   } while (loop);
 }
 

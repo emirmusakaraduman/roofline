@@ -1,0 +1,45 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running unittests src/lib.rs (/home/emir/rl-target-main/debug/build/roofline_oracle/8ec3e05ff667f342/out/roofline_oracle-8ec3e05ff667f342)
+
+running 8 tests
+test logic::tests::breaker ... ok
+test logic::tests::deviation_boundaries ... ok
+test logic::tests::median_odd_even_single_empty ... ok
+test logic::tests::periods ... ok
+test logic::tests::publisher_sets ... ok
+test logic::tests::next_period_rolls_over_and_rejects_invalid ... ok
+test logic::tests::calendar_month_from_unix ... ok
+test test_id ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (/home/emir/rl-target-main/debug/build/roofline_perp/58e58349eb1f25d9/out/roofline_perp-58e58349eb1f25d9)
+
+running 24 tests
+test engine::tests::adding_to_a_position_rounds_entry_against_trader ... ok
+test engine::tests::caps_on_oi_skew_and_min_size ... ok
+test engine::tests::funding_flows_long_to_short_when_long_heavy_and_conserves_value ... ok
+test engine::tests::leverage_limit_enforced_on_open ... ok
+test engine::tests::bad_debt_is_capped_at_collateral_and_pool_absorbs_the_rest ... ok
+test engine::tests::liquidation_flow_and_fee_split ... ok
+test engine::tests::flip_realizes_old_side_and_opens_new_at_fill ... ok
+test engine::tests::liquidation_refused_when_healthy_or_empty ... ok
+test engine::tests::long_profit_paid_from_pool_and_short_loss_to_pool ... ok
+test engine::tests::lp_shares_first_deposit_then_proportional_and_round_down ... ok
+test engine::tests::lp_withdrawal_deducts_trader_gains_and_enforces_reserve ... ok
+test engine::tests::open_long_then_close_flat_costs_only_fees ... ok
+test engine::tests::param_validation ... ok
+test engine::tests::reduce_only_when_oracle_inactive ... ok
+test engine::tests::withdraw_requires_initial_margin_while_open ... ok
+test math::tests::fill_price_premium_and_bounds ... ok
+test math::tests::funding_owed_zero_sum_and_rounding ... ok
+test engine::tests::random_sequences_preserve_invariants ... ok
+test math::tests::funding_sign_cap_and_noop ... ok
+test math::tests::mul_div_rounding ... ok
+test math::tests::golden_vectors_match_app_port ... ok
+test math::tests::notional_and_bps_round_up ... ok
+test math::tests::pnl_rounds_against_user ... ok
+test test_id ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
