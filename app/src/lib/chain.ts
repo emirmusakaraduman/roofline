@@ -52,6 +52,8 @@ export interface Snapshot {
   oracle: OracleData;
   /** Staleness dahil etkin durum (zincir de aynı türetmeyi yapar: FeedState::view). */
   status: FeedStatus;
+  /** Oracle güncelleme kilidi (24 sa): işlemler/LP/teminat çekme reddedilir. */
+  updatePending: boolean;
   lpSupply: bigint;
   vaultBalance: bigint;
   user?: {
@@ -72,7 +74,7 @@ function mapMarket(m: any): Snapshot["market"] {
     tradeFeeBps: BigInt(m.tradeFeeBps), lpReserveBps: BigInt(m.lpReserveBps), lpCooldownSecs: b(m.lpCooldownSecs),
     longOi: b(m.longOi), shortOi: b(m.shortOi), longCost: b(m.longCost), shortCost: b(m.shortCost),
     fundingRate: b(m.fundingRate), fundingIndex: b(m.fundingIndex), lastFundingTs: b(m.lastFundingTs),
-    totalCollateral: b(m.totalCollateral), lpAssets: b(m.lpAssets), paused: m.paused, lpMint: m.lpMint.toBase58(),
+    totalCollateral: b(m.totalCollateral), lpAssets: b(m.lpAssets), sizeIdxSum: b(m.sizeIdxSum), paused: m.paused, lpMint: m.lpMint.toBase58(),
   };
 }
 
@@ -113,6 +115,7 @@ export async function loadSnapshot(connection: Connection, owner: PublicKey | nu
       maxStalenessSecs: maxStale, timelockSecs: (cfg.timelockSecs as BN).toNumber(), pending: cfg.pending,
     },
     status,
+    updatePending: (feed.pendingSince as BN).toNumber() !== 0 && chainNow - (feed.pendingSince as BN).toNumber() < 86_400,
     lpSupply: lpMintInfo.supply,
     vaultBalance: vault.amount,
   };

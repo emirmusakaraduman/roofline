@@ -43,7 +43,7 @@ export default function TradePage() {
   const sizeAbs = parse6(sizeS) ?? 0n;
   const coll = parse6(collS) ?? 0n;
   const delta = dir === "long" ? sizeAbs : -sizeAbs;
-  const pv = previewTrade(m, { ...cur, collateral: cur.collateral - owed }, delta, coll, index, active);
+  const pv = previewTrade(m, { ...cur, collateral: cur.collateral - owed }, delta, coll, index, active, snap.updatePending);
   const walletShort = coll > (user?.usdc ?? 0n);
   const liqNow = pos && pos.size !== 0n ? liquidationPrice(m, { size: pos.size, entryPrice: pos.entryPrice, collateral: pos.collateral - owed }) : null;
   const upnl = pos && pos.size !== 0n ? pnl(pos.size, pos.entryPrice, index) : 0n;

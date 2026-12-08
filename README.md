@@ -37,13 +37,13 @@ flowchart LR
 |---|---|
 | `roofline_oracle` programı | `AVoNFULDAHZiAmpkz9RzkN4ELeeNZU2FoRLR1hBQRsrq` |
 | `roofline_perp` programı | `8oTayAzX6HyDjVDkQZjsTCYSM7zJj2eJ3fF9reB9ue8i` |
-| Oracle config (feed `NYXRSA2`) | `CRundE6f3MQW1M1Fbh2NcSmpLE4nLwaj2rpEBmrBnBfw` |
-| Oracle feed | `9tFRJwdWj7Lk1LRdN6XKjnMuEtSphb9EyRBcfJ1uAZZL` |
+| Oracle config (feed `NYXRSA3`) | `AhyFmSQ2BfyGeV9sW9uZsF1PTAv1uLNBaxudoVLb9Eek` |
+| Oracle feed | `3611q8Sr4ZbtoXd1hSyetQS58Tanub99qASy4tipR7mS` |
 | Test USDC mint | `7qVYzJBZP2BkowXMaLDRb7qqRD2AruzeSsfGSj5pHPQW` |
-| Piyasa | `9Divg13nhVXf5Ug1CY2LBmfjpR56phKJeg46pf96UCTy` |
-| Vault | `k9xZjasGP6SnSaebvs2wT6to2kUFinRHmvEt713iRoh` |
+| Piyasa | `3xEUD9HqvY439ot6Umh9EsnbUkpBkpCWaAdtafYFsoh` |
+| Vault | `G3ydmbbXhPKbDUew1BwshkAUAtQGPayvnv71mVQUENcM` |
 | Squads multisig (2-of-3) / vault (upgrade authority) | `Pc44JAFCbfX8ScWAkkjmaL3XhpD7nypQfQnQteABwyX` / `AzHKwxiaQuwQAK4Desa2SBfwVsv1S8RDxHrTo7XvFiW7` |
-| LP payı mint'i | `HpEEmfHD9ALMk6gTq3KQm988ANvEkBBzS4SAKykfxTbD` |
+| LP payı mint'i | `AnaFFys7XowmxQN2heCzrua7WVkPWPBLo45AmQ8aM1C` |
 
 Tüm adresler `config/devnet.json` içindedir (sır içermez; arayüz kopyası `app/src/config/devnet.json`). Zincirdeki son dönem: **202609 = 351,779522**.
 

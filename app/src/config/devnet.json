@@ -1,20 +1,20 @@
 {
   "cluster": "devnet",
-  "feedId": "NYXRSA2",
+  "feedId": "NYXRSA3",
   "oracleProgram": "AVoNFULDAHZiAmpkz9RzkN4ELeeNZU2FoRLR1hBQRsrq",
   "perpProgram": "8oTayAzX6HyDjVDkQZjsTCYSM7zJj2eJ3fF9reB9ue8i",
-  "oracleConfig": "CRundE6f3MQW1M1Fbh2NcSmpLE4nLwaj2rpEBmrBnBfw",
-  "oracleFeed": "9tFRJwdWj7Lk1LRdN6XKjnMuEtSphb9EyRBcfJ1uAZZL",
+  "oracleConfig": "AhyFmSQ2BfyGeV9sW9uZsF1PTAv1uLNBaxudoVLb9Eek",
+  "oracleFeed": "3611q8Sr4ZbtoXd1hSyetQS58Tanub99qASy4tipR7mS",
   "collateralMint": "7qVYzJBZP2BkowXMaLDRb7qqRD2AruzeSsfGSj5pHPQW",
   "mintAuthority": "3pu8AYYaR1jFrq5aZsSMhd3ffiWXgyUSE4MvvG35Kdyb",
-  "market": "9Divg13nhVXf5Ug1CY2LBmfjpR56phKJeg46pf96UCTy",
-  "vault": "k9xZjasGP6SnSaebvs2wT6to2kUFinRHmvEt713iRoh",
-  "lpMint": "HpEEmfHD9ALMk6gTq3KQm988ANvEkBBzS4SAKykfxTbD",
+  "market": "3xEUD9HqvY439ot6Umh9EsnbUPWWBkpkCaAdtafYFsoh",
+  "vault": "G3ydmbbXhPKbDUew1BwshkAUAtQGPayvnv71mVQUENcM",
+  "lpMint": "AnaFFys7XowmxQN2heCzrua7WVkPWPNBLo45AmQ8aM1C",
   "admin": "AzHKwxiaQuwQAK4Desa2SBfwVsv1S8RDxHrTo7XvFiW7",
   "deprecated": {
-    "feedId": "NYXRSA",
-    "oracleConfig": "4NThoHXxmvwtxT9YucdippMB75KnKmM8bM63FPcNcB9c",
-    "market": "22B3NxgwVCYXZB9X7MoYhaz1NBywD289Rwc9QMCTmfV7",
-    "admin": "viqXmQS4ydzwR1rcxaProeJiUDV33voy7fJQm1sEpw9"
+    "feedId": "NYXRSA2",
+    "oracleConfig": "CRundE6f3MQW1M1Fbh2NcSmpLE4nLwaj2rpEBmrBnBfw",
+    "market": "9Divg13nhVXf5Ug1CY2LBmfjpR56phKJeg46pf96UCTy",
+    "admin": "AzHKwxiaQuwQAK4Desa2SBfwVsv1S8RDxHrTo7XvFiW7"
   }
 }

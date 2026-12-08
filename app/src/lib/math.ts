@@ -7,6 +7,8 @@ export const INDEX_DIV = 1_000n;
 export const INDEX_SCALE = 1_000_000_000_000n;
 export const RATIO_SCALE = 1_000_000_000n;
 const DAY = 86_400n;
+/** Havuz örtüsü: büyük tarafın notional'ının %10'u (engine.rs POOL_COVER_BPS, N-03). */
+export const POOL_COVER_BPS = 1_000n;
 
 export interface MarketState {
   skewScale: bigint; maxFundingVelocityDaily: bigint; maxFundingRateDaily: bigint;
@@ -15,7 +17,7 @@ export interface MarketState {
   lpCooldownSecs: bigint;
   longOi: bigint; shortOi: bigint; longCost: bigint; shortCost: bigint;
   fundingRate: bigint; fundingIndex: bigint; lastFundingTs: bigint;
-  totalCollateral: bigint; lpAssets: bigint; paused: boolean;
+  totalCollateral: bigint; lpAssets: bigint; sizeIdxSum: bigint; paused: boolean;
 }
 export interface PositionState { size: bigint; entryPrice: bigint; collateral: bigint; lastFundingIndex: bigint }
 
@@ -87,7 +89,7 @@ export interface TradePreview {
   notional: bigint; leverage: number; liqPrice: bigint | null;
 }
 /** open_or_modify_position'ın istemci önizlemesi. extraCollateral: aynı işlemde yatırılacak teminat. */
-export function previewTrade(m: MarketState, p: PositionState, delta: bigint, extraCollateral: bigint, index: bigint, oracleActive: boolean): TradePreview {
+export function previewTrade(m: MarketState, p: PositionState, delta: bigint, extraCollateral: bigint, index: bigint, oracleActive: boolean, updatePending = false): TradePreview {
   const empty: TradePreview = { ok: false, fill: 0n, fee: 0n, newSize: p.size, newEntry: p.entryPrice, newCollateral: p.collateral, notional: 0n, leverage: 0, liqPrice: null };
   if (delta === 0n) return { ...empty, reason: "Büyüklük girin" };
   if (index <= 0n) return { ...empty, reason: "Oracle fiyatı yok" };
@@ -95,6 +97,7 @@ export function previewTrade(m: MarketState, p: PositionState, delta: bigint, ex
   const flips = old !== 0n && nw !== 0n && (old > 0n) !== (nw > 0n);
   const increasing = abs(nw) > abs(old) || flips;
   if (increasing && !oracleActive) return { ...empty, reason: "Oracle aktif değil: yalnızca azaltma/kapatma" };
+  if (updatePending) return { ...empty, reason: "Oracle güncellemesi bekleniyor: işlemler en çok 24 saat kilitli" };
   if (m.paused) return { ...empty, reason: "Piyasa duraklatıldı" };
   if (abs(delta) < m.minSize) return { ...empty, reason: `En küçük işlem ${Number(m.minSize) / 1e6} birim` };
   if (nw !== 0n && abs(nw) < m.minSize) return { ...empty, reason: "Kalan pozisyon çok küçük" };
@@ -105,20 +108,24 @@ export function previewTrade(m: MarketState, p: PositionState, delta: bigint, ex
   if (increasing) {
     if (longAfter > m.maxOi || shortAfter > m.maxOi) return { ...empty, reason: "Açık pozisyon (OI) limiti aşılır" };
     if (abs(skewAfter) > m.maxSkew) return { ...empty, reason: "Piyasa dengesizliği (skew) limiti aşılır" };
+    const cover = bpsUp(notionalUp(longAfter > shortAfter ? longAfter : shortAfter, index), POOL_COVER_BPS);
+    if (m.lpAssets < cover) return { ...empty, reason: "Havuz bu büyüklüğü karşılamıyor (likidite yetersiz)" };
   }
   const fill = fillPrice(index, skewBefore, skewAfter, m.skewScale, delta > 0n);
   const closing = old !== 0n && (old > 0n) !== (delta > 0n);
   const closedSigned = closing ? (old > 0n ? 1n : -1n) * (abs(old) < abs(delta) ? abs(old) : abs(delta)) : 0n;
   const realized = closedSigned !== 0n ? pnl(closedSigned, p.entryPrice, fill) : 0n;
+  if (realized > m.lpAssets) return { ...empty, fill, reason: "Havuz bu kârı şu an ödeyemez" };
   let newEntry: bigint;
   if (nw === 0n) newEntry = 0n;
   else if (old !== 0n && (old > 0n) === (nw > 0n)) {
     newEntry = abs(nw) > abs(old) ? mulDiv(abs(old) * p.entryPrice + (abs(nw) - abs(old)) * fill, 1n, abs(nw), nw > 0n) : p.entryPrice;
   } else newEntry = fill;
-  const fee = bpsUp(notionalUp(abs(delta), fill), m.tradeFeeBps);
+  let fee = bpsUp(notionalUp(abs(delta), fill), m.tradeFeeBps);
   let coll = p.collateral + extraCollateral;
   // kâr havuzla sınırlı; kayıp teminatla sınırlı (önizleme: tam kâr varsay)
   coll = coll + (realized >= 0n ? (realized < m.lpAssets ? realized : m.lpAssets) : (-realized < coll ? realized : -coll));
+  if (!increasing && fee > coll) fee = coll; // N-08: azaltma/kapatmada ücret kalan teminatla sınırlı
   if (coll < fee) return { ...empty, fill, fee, reason: "Teminat işlem ücretini karşılamıyor" };
   coll -= fee;
   const notional = nw === 0n ? 0n : notionalUp(abs(nw), index);
@@ -146,8 +153,21 @@ export function maxWithdrawable(m: MarketState, p: PositionState, index: bigint)
 export function traderUpnlScaled(m: MarketState, price: bigint): bigint {
   return m.longOi * price - m.longCost + (m.shortCost - m.shortOi * price);
 }
+/** Settle edilmemiş funding (+ = trader'lar havuza borçlu), aşağı yuvarlı (engine.rs pending_funding). */
+export function pendingFunding(m: MarketState): bigint {
+  return mulDiv(m.fundingIndex * skewOf(m) - m.sizeIdxSum, 1n, SIZE_SCALE * INDEX_SCALE, false);
+}
 export function poolValueForWithdraw(m: MarketState, price: bigint): bigint {
   const owed = traderUpnlScaled(m, price);
   const o = owed > 0n ? mulDiv(owed, 1n, SIZE_SCALE, true) : 0n;
-  return m.lpAssets > o ? m.lpAssets - o : 0n;
+  const pf = pendingFunding(m);
+  const payable = pf < 0n ? -pf : 0n;
+  const v = m.lpAssets - o - payable;
+  return v > 0n ? v : 0n;
+}
+/** LP çıkışında korunması gereken asgari havuz: skew rezervi ile %10 brüt örtünün büyüğü. */
+export function lpMinReserve(m: MarketState, price: bigint): bigint {
+  const reserve = bpsUp(notionalUp(abs(skewOf(m)), price), m.lpReserveBps);
+  const cover = bpsUp(notionalUp(m.longOi > m.shortOi ? m.longOi : m.shortOi, price), POOL_COVER_BPS);
+  return reserve > cover ? reserve : cover;
 }

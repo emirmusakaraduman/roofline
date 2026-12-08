@@ -174,3 +174,6 @@ Tüm testler yeşil: 6+23 birim, 26 oracle, 15 perp entegrasyon/negatif, 8 publi
 ## Üçüncü tur güvenlik incelemesi düzeltmeleri (2026-12-08, kod DEVNETE DEPLOY EDİLMEDİ)
 - Temiz oturum incelemesi (AUDIT.md "üçüncü tur") N-01…N-08 buldu; N-01, N-02, N-03, N-04, N-07, N-08 kodda düzeltildi (oracle `submit` kilidi yeniler; kilitte işlem/teminat çekme/tasfiye reddi; havuz örtüsü %10; settle edilmemiş funding değerlemede; kapatmada ücret sınırı). Tüm testler ve clippy yeşil.
 - **Kaldı:** N-05, N-06 (Low); Trident fuzz N-08 sonrası yeniden koşulmadı; `app/src/lib/math.ts` yeni havuz örtüsü/funding değerlemesini modellemiyor; **devnete yeniden deploy yok**: `Market` düzeni ve `submit` hesap meta'sı değişti → yeni market + program yükseltmesi (Squads 2-of-3 proposal) gerekir. Değişiklikler commit'lenmedi.
+
+## Devnet yeniden deploy (2026-12-08)
+Programlar Squads ile yükseltildi, yeni feed `NYXRSA3` + market kuruldu (adresler `config/devnet.json`, README), fuzz yeniden koşuldu (temiz), e2e duman testi geçti, `app/src/lib/math.ts` yeni kurallara uyduruldu. **Kalan:** N-05, N-06 (Low); gerçek Phantom/Solflare ile elle deneme; ayrı sahipli multisig üyeleri (mainnet); bağımsız yeniden doğrulama. Eski `NYXRSA`/`NYXRSA2` marketlerindeki tohum LP'ler deployer'a ait, cooldown sonrası çekilebilir.

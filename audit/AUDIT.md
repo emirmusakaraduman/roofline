@@ -284,3 +284,9 @@ Testler: `poc_n03` artık ince havuzda açılışın reddini, havuz örtüsü sa
 | N-08 | **Fixed** | `engine.rs apply_trade`: azaltma/kapatmada ücret `min(ücret, kalan teminat)` ile sınırlanır; zararı teminatı aşan sahip artık pozisyonu kapatabilir. Artıran işlemler tam ücreti ister. |
 
 Doğrulama: perp birim 23, LiteSVM oracle 27, perp 15, poc_oracle 2, poc_perp 6, poc_review3 4 geçti; `clippy -D warnings` temiz. **Açık Low: N-05, N-06.** Açık Critical/High/Medium yok (N-01…N-04 bağımsız yeniden doğrulama bekliyor).
+
+### Devnet yeniden deploy + doğrulama (2026-12-08)
+- Her iki program SBPF v3 olarak yeniden derlenip **Squads 2-of-3 vault'u üzerinden yükseltildi** (tx #4 oracle, #5 perp; `scripts/upgrade-via-squads.ts`; programlar önce `program extend` ile büyütüldü). Upgrade authority hâlâ vault. Yeni feed `NYXRSA3` ve yeni market (admin = vault, tx #6/#7) kuruldu; 3 yayıncı 202609 = 351.779522'yi 2-of-3 ile kesinleştirdi; 10.000 USDC tohum LP yatırıldı. Eski `NYXRSA2` market'i (eski düzen) kullanımdan kalktı.
+- `scripts/e2e-devnet.ts` yeni market üzerinde **geçti** (short/long aç-kapat, teminat çek, hesap kapat, LP yatır, cooldown reddi, LP çek).
+- **Trident fuzz** N-08 sonrası yeniden koşuldu (327.051 STATS satırı, panik/değişmez ihlali yok, çıkış 0). Kilit/oracle akışı yine doğrudan hesap yazımıyla modellendiği için N-01/N-02 fuzz kapsamında değil.
+- Arayüz ön izleme matematiği (`app/src/lib/math.ts`) havuz örtüsünü, kâr ödenebilirliğini, kapatmada ücret sınırını, settle edilmemiş funding'i ve güncelleme kilidini modelliyor; `tsc` ve `next build` temiz.

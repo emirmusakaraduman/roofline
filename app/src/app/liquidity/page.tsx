@@ -6,7 +6,7 @@ import { useRoofline } from "@/lib/useRoofline";
 import { ixCreateAta, ixInitLp, ixLpDeposit, ixLpWithdraw } from "@/lib/chain";
 import { KEYS } from "@/lib/config";
 import { dur, fmt6, parse6, pct, usdc } from "@/lib/format";
-import { mulDiv, notionalUp, poolValueForWithdraw, skewOf, traderUpnlScaled, SIZE_SCALE } from "@/lib/math";
+import { lpMinReserve, mulDiv, notionalUp, poolValueForWithdraw, skewOf, traderUpnlScaled, SIZE_SCALE } from "@/lib/math";
 
 export default function LiquidityPage() {
   const { connection } = useConnection();
@@ -26,7 +26,7 @@ export default function LiquidityPage() {
   const net = notionalUp(skewOf(m) < 0n ? -skewOf(m) : skewOf(m), idx);
   const gross = longN + shortN;
   const upnl = traderUpnlScaled(m, idx) / SIZE_SCALE; // + = trader'lar önde (havuz geride)
-  const reserve = (net * m.lpReserveBps) / 10_000n;
+  const reserve = lpMinReserve(m, idx);
   const util = m.lpAssets > 0n ? Number((net * 10_000n) / m.lpAssets) / 100 : 0;
 
   const u = snap.user;
@@ -36,9 +36,9 @@ export default function LiquidityPage() {
   const wait = Math.max(0, unlock - nowTs);
   const depA = parse6(dep), wdA = parse6(wd);
   const firstDeposit = snap.lpSupply === 0n;
-  const depErr = depA === null ? "" : depA > (u?.usdc ?? 0n) ? "Cüzdandaki USDC yetersiz" : firstDeposit && depA < 1_000_000n ? "İlk LP yatırımı en az 1 USDC olmalı" : !active && (m.longOi !== 0n || m.shortOi !== 0n) ? "Oracle aktif değilken (açık pozisyon varken) yatırım yapılamaz" : "";
+  const depErr = depA === null ? "" : snap.updatePending && (m.longOi !== 0n || m.shortOi !== 0n) ? "Oracle güncellemesi bekleniyor: LP işlemleri en çok 24 saat kilitli" : depA > (u?.usdc ?? 0n) ? "Cüzdandaki USDC yetersiz" : firstDeposit && depA < 1_000_000n ? "İlk LP yatırımı en az 1 USDC olmalı" : !active && (m.longOi !== 0n || m.shortOi !== 0n) ? "Oracle aktif değilken (açık pozisyon varken) yatırım yapılamaz" : "";
   const wdAmount = wdA !== null && snap.lpSupply > 0n ? mulDiv(wdA, value, snap.lpSupply, false) : 0n;
-  const wdErr = wdA === null ? "" : wdA > (u?.lpShares ?? 0n) ? "Payınızdan fazlasını çekemezsiniz" : wait > 0 ? `Bekleme süresi: ${dur(wait)}` : m.lpAssets - wdAmount < reserve ? "Havuz rezervi korunmalı: bu tutar çekilemez" : "";
+  const wdErr = wdA === null ? "" : snap.updatePending && (m.longOi !== 0n || m.shortOi !== 0n) ? "Oracle güncellemesi bekleniyor: LP işlemleri en çok 24 saat kilitli" : wdA > (u?.lpShares ?? 0n) ? "Payınızdan fazlasını çekemezsiniz" : wait > 0 ? `Bekleme süresi: ${dur(wait)}` : m.lpAssets - wdAmount < reserve ? "Havuz rezervi korunmalı: bu tutar çekilemez" : "";
 
   return (
     <>
