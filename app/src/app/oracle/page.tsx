@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { Activity, ShieldCheck } from "lucide-react";
+import Skeleton from "@/components/Skeleton";
 import { useRoofline } from "@/lib/useRoofline";
 import { pda, programs } from "@/lib/chain";
 import { explorerAddr, KEYS } from "@/lib/config";
@@ -24,7 +25,7 @@ export default function OraclePage() {
       setRound(r ? { submitters: r.submitters.map((k: { toBase58(): string }) => k.toBase58()), values: r.values.map(toBig), finalized: r.finalized, median: toBig(r.median) } : null),
     ).catch(() => setRound(null));
   }, [connection, feedId, period]);
-  if (!snap) return <div className="skeleton">Oracle okunuyor…</div>;
+  if (!snap) return <Skeleton label="Oracle okunuyor…" />;
 
   const o = snap.oracle;
   const age = Math.max(0, snap.chainNow + (now - snap.fetchedAt) - o.publishedTs);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Landmark, Zap } from "lucide-react";
 import WalletButton from "@/components/WalletButton";
+import Skeleton from "@/components/Skeleton";
 import { useRoofline } from "@/lib/useRoofline";
 import { ixCreateAta, ixInitLp, ixLpDeposit, ixLpWithdraw } from "@/lib/chain";
 import { KEYS } from "@/lib/config";
@@ -16,8 +17,9 @@ export default function LiquidityPage() {
   const [dep, setDep] = useState("");
   const [wd, setWd] = useState("");
   const [tick, setTick] = useState(0);
+  const [tab, setTab] = useState<"dep" | "wd">("dep");
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
-  if (!snap) return <div className="skeleton">Havuz yükleniyor…</div>;
+  if (!snap) return <Skeleton label="Havuz yükleniyor…" />;
 
   const m = snap.market, idx = snap.oracle.value, active = snap.status === "active";
   void tick;
@@ -83,6 +85,11 @@ export default function LiquidityPage() {
                 <div><div className="k">Değeri</div><div className="v num">{usdc(myValue)}</div></div>
                 <div><div className="k">Havuz payım</div><div className="v num">{snap.lpSupply > 0n ? pct((u?.lpShares ?? 0n), snap.lpSupply) : "—"}</div></div>
               </div>
+              <div className="action-tabs" role="tablist" aria-label="İşlem türü">
+                <button role="tab" aria-selected={tab === "dep"} className={tab === "dep" ? "selected" : ""} onClick={() => setTab("dep")}>Yatır</button>
+                <button role="tab" aria-selected={tab === "wd"} className={tab === "wd" ? "selected" : ""} onClick={() => setTab("wd")}>Çek</button>
+              </div>
+              {tab === "dep" && <>
               <label className="f">
                 <span>Yatır <span className="hint num">Cüzdan: {usdc(u?.usdc ?? 0n)}</span></span>
                 <div className="inp"><input inputMode="decimal" placeholder="0,00" value={dep} onChange={(e) => setDep(e.target.value)} /><i>USDC</i></div>
@@ -97,8 +104,8 @@ export default function LiquidityPage() {
                 });
                 setDep("");
               }}>{busy ? "Gönderiliyor…" : "Likidite yatır"}</button>
-
-              <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "18px 0" }} />
+              </>}
+              {tab === "wd" && <>
               <label className="f">
                 <span>Çek (LP payı) <span className="hint num">≈ {usdc(wdAmount)}</span></span>
                 <div className="inp"><input inputMode="decimal" placeholder="0,00" value={wd} onChange={(e) => setWd(e.target.value)} /><button className="chip" onClick={() => setWd(fmt6(u?.lpShares ?? 0n, 6).replace(/\./g, "").replace(",", "."))}>Tümü</button><i>pay</i></div>
@@ -108,6 +115,7 @@ export default function LiquidityPage() {
                 await send("LP çekimi", async () => [ixCreateAta(publicKey, publicKey, KEYS.mint), await ixLpWithdraw(connection, publicKey, wdA!)]);
                 setWd("");
               }}>{busy ? "Gönderiliyor…" : "Likidite çek"}</button>
+              </>}
             </>
           )}
         </div>
