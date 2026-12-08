@@ -102,6 +102,7 @@ pub mod roofline_oracle {
         round.period = period;
         round.submitters = Vec::new();
         round.values = Vec::new();
+        round.times = Vec::new();
         round.finalized = false;
         round.median = 0;
         round.bump = ctx.bumps.round;
@@ -126,6 +127,7 @@ pub mod roofline_oracle {
 
         round.submitters.push(key);
         round.values.push(value);
+        round.times.push(Clock::get()?.unix_timestamp);
         Ok(())
     }
 
@@ -140,6 +142,7 @@ pub mod roofline_oracle {
         require!(round.period == period, OracleError::InvalidPeriod);
         let i = round.submitters.iter().position(|k| *k == key).ok_or(OracleError::NoSubmission)?;
         round.values[i] = value;
+        round.times[i] = Clock::get()?.unix_timestamp; // freshness only; the lock is not re-armed
         Ok(())
     }
 
@@ -152,18 +155,23 @@ pub mod roofline_oracle {
         require!(!round.finalized, OracleError::RoundFinalized);
         require!(round.period == period, OracleError::InvalidPeriod);
         require!(period > feed.period, OracleError::PeriodNotNewer);
-        require!(
-            period_not_future(period, Clock::get()?.unix_timestamp),
-            OracleError::PeriodInFuture
-        );
+        let now = Clock::get()?.unix_timestamp;
+        require!(period_not_future(period, now), OracleError::PeriodInFuture);
+        // V-02: months cannot be skipped (after the first period).
+        if feed.period != 0 {
+            require!(next_period(feed.period) == Some(period), OracleError::PeriodNotNext);
+        }
 
-        // Only submissions from publishers still registered count.
+        // Only fresh submissions (V-01) from publishers still registered count.
         let vals: Vec<u64> = round
             .submitters
             .iter()
             .zip(round.values.iter())
-            .filter(|(k, _)| config.publishers.contains(k))
-            .map(|(_, v)| *v)
+            .zip(round.times.iter())
+            .filter(|((k, _), t)| {
+                config.publishers.contains(k) && now.saturating_sub(**t) < UPDATE_LOCK_SECS
+            })
+            .map(|((_, v), _)| *v)
             .collect();
         let m = config.threshold as usize;
         require!(vals.len() >= m, OracleError::NotEnoughSubmissions);
@@ -181,7 +189,6 @@ pub mod roofline_oracle {
             && breaker_tripped(feed.value, value, config.max_period_change_bps);
         let halted = tripped || feed.status == FeedStatus::Halted;
 
-        let now = Clock::get()?.unix_timestamp;
         feed.value = value;
         feed.period = period;
         feed.published_ts = now;

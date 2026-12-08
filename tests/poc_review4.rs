@@ -562,7 +562,7 @@ fn poc_v01_pivotal_publisher_waits_out_lock() {
     oracle_open_submit(&mut e, &pubs[0], PERIOD + 1, Some(new_val), true);
     // lock is live right now: a plain increase is refused
     expect_err(e.trade(&t, 5 * ONE), "UpdatePending");
-    e.warp(DAY + 60); // lock lapses; round still has only 1 of 2 needed submissions
+    e.warp(roofline_oracle::state::UPDATE_LOCK_SECS + 60); // lock lapses; round still has only 1 of 2 needed submissions
     let (v, p, now) = (IDX, PERIOD, e.now());
     // keep feed fresh for staleness but preserve pending_since written by the real program
     let mut f = feed_state(&e);
@@ -580,10 +580,11 @@ fn poc_v01_pivotal_publisher_waits_out_lock() {
     // publisher #1 signs submit; t signs trades
     let r = send(&mut e.svm, &ixs, &payer, &[&pubs[1]]);
     println!("V-01 atomic result: {:?}", r.as_ref().map(|_| ()).map_err(|s| s.lines().next().unwrap_or("").to_string()));
-    r.expect("lock was bypassed by the pivotal publisher");
-    let after = collateral_of(&e, &t);
-    println!("V-01: collateral {} -> {} (profit {} atoms)", before, after, after as i64 - before as i64);
-    assert!(after > before + 30 * USDC, "risk-free profit from the stale price");
+    // FIXED (V-01): the stale submission (older than the lock window) no longer counts, so the pivotal
+    // publisher's own submission is the only fresh one and finalize fails; the whole tx rolls back.
+    let err = r.expect_err("atomic [trade, submit, finalize, trade] must be rejected");
+    assert!(err.contains("NotEnoughSubmissions") || err.contains("6014") || err.contains("Custom(60"), "unexpected error: {err}");
+    assert_eq!(collateral_of(&e, &t), before, "nothing changed");
 }
 
 /// V-02: feed.period == 0 lets a single publisher pre-open rounds for ANY period <= now (N-05 only restricts
@@ -612,10 +613,10 @@ fn poc_v02_bootstrap_leftover_rounds() {
     println!("V-02: pending_since after submit to leftover round 202612 = {ps}");
     assert!(ps != 0, "lock re-armed via a leftover round");
     oracle_open_submit(&mut e, &pubs[1], 202612, Some(IDX), false);
-    // finalize skips 202610 and 202611 entirely (finalize has no next-month rule)
-    e.call(finalize_ix(&e, &pubs[2].pubkey(), 202612), &pubs[2]).unwrap();
-    println!("V-02: feed.period after finalize = {} (skipped 202610/202611)", feed_state(&e).period);
-    assert_eq!(feed_state(&e).period, 202612);
+    // FIXED (V-02): finalize enforces the next-month rule, so 202610/202611 cannot be skipped
+    let err = e.call(finalize_ix(&e, &pubs[2].pubkey(), 202612), &pubs[2]).expect_err("month skip must fail");
+    assert!(err.contains("PeriodNotNext"), "unexpected error: {err}");
+    assert_eq!(feed_state(&e).period, 202609);
 }
 
 /// V-03: with a hedged book the LP withdraws down to the 10% cover (net trader PnL = 0), then a +20% re-price

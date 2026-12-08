@@ -180,3 +180,6 @@ Programlar Squads ile yükseltildi, yeni feed `NYXRSA3` + market kuruldu (adresl
 
 ## N-05 / N-06 kapandı (2026-12-08)
 `open_round` yalnızca sonraki ayı açar; yeni `update_submission` ile yayıncı hatalı gönderimini düzeltir. Testler/clippy yeşil, oracle devnette yükseltildi. Bilinen kısıt: zincir birden fazla ay geride kalırsa aylar sırayla kesinleştirilmeli (publisher yalnızca kaynağın son ayını çeker; geçmiş ay doldurma yok).
+
+## V-01 / V-02 kapandı (2026-12-08)
+Kilit 7 gün, taze gönderim kuralı, `finalize` ay kuralı. Oracle (tx #9) ve perp (tx #11) devnette yükseltildi, e2e geçti. Kalan: V-03, V-04 (Low), V-07 (parametre doğrulaması), gerçek cüzdanla elle deneme, ayrı sahipli multisig, V-01 için bağımsız yeniden doğrulama. Not: tampon kirası Squads vault'unda birikir; `scripts/vault-transfer.ts` ile deployer'a geri aktarılır.

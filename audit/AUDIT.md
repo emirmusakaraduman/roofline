@@ -376,3 +376,12 @@ Tabloya bakınız. V-05: kilit tetikleyicisi tek yayıncı anahtarıdır (ayda b
 | `cd tests && CARGO_TARGET_DIR=$HOME/rl-target-tests cargo test --offline --test perp --test oracle --test poc_perp --test poc_oracle --test poc_review3 --test poc_review4 -- --test-threads=1` | oracle **32**, perp **15**, poc_oracle **2**, poc_perp **6**, poc_review3 **4**, poc_review4 **6** — hepsi geçti (poc_review4'te V-01/V-02/V-03 geçmesi = açığın kanıtı; V-04/V-05/V-06 = muhasebe/sınır doğrulaması) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | temiz |
 | **Çalıştırılmadı** | `cargo audit` (değişiklik yok), Trident fuzz (kilit/oracle akışı zaten harness dışında), devnet işlemleri (yasak), `/security-review` |
+
+### V-01 ve V-02 düzeltmesi (2026-12-08)
+| ID | Yeni durum | Değişiklik |
+|---|---|---|
+| V-01 | **Fixed (yeniden doğrulama bekliyor)** | `UPDATE_LOCK_SECS` 24 sa → **7 gün**; `Round.times` (gönderim zamanı) eklendi; `finalize` yalnızca son 7 günde yapılmış (taze) gönderimleri sayar. `update_submission` zamanı tazeler ama kilidi kurmaz. Sonuç: kilit söndükten sonra pivot yayıncı tek işlemde `[artır, submit, finalize, kapat]` yapamaz (diğer M−1 gönderim bayat → `NotEnoughSubmissions`); finalize edilebilmesi için M−1 taze gönderim gerekir ve bunlar kilidi zaten açık tutar. `poc_v01` artık reddi doğrular. |
+| V-02 | **Fixed** | `finalize` da (ilk dönem hariç) `next_period` kuralını zorlar (`PeriodNotNext`); önyükleme artık turları ay atlatamaz. `poc_v02` reddi doğrular. |
+
+**Kalan risk (kabul):** (1) Bir tur 7 gün boyunca kesinleşmezse bayat değerler zincirde görünür kalır ve kilit söner; dürüst yayıncılar yeniden göndermeden önce biri eski fiyattan açıp sonra finalize'ı bekleyebilir (yayıncı servisi 5 günden eski gönderimi otomatik tazeler). (2) Tek yayıncı anahtarı, veri henüz yokken tur açıp gönderim yaparak çıkış/LP/tasfiyeyi dönem başına ≤ 7 gün dondurabilir (V-05 genişledi: 24 sa → 7 gün; admin 2-of-3 + 48 sa timelock'la yayıncıyı değiştirebilir). Bilinçli ödünleşim. (3) `Round` düzeni değişti (yeni alan); yalnızca yeni turları etkiler, kesinleşmiş 202609 turu dokunulmaz.
+Doğrulama: oracle birim 8, perp birim 23; LiteSVM oracle 35 (+3), perp 15, poc_oracle 2, poc_perp 6, poc_review3 4, poc_review4 6; publisher 8; `clippy -D warnings` temiz. Devnet: oracle Squads tx #9, perp tx #11 ile yükseltildi (perp, kilit sabitini oracle crate'inden aldığı için de yeniden dağıtıldı); duman + `e2e-devnet` geçti. **Açık Critical/High yok; Açık Medium yok** (V-01 bağımsız yeniden doğrulama bekliyor); Low: V-03, V-04.

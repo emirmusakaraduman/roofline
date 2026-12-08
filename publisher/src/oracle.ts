@@ -69,8 +69,11 @@ export class OracleClient {
 
     const myIdx = (r.submitters as PublicKey[]).findIndex((k) => k.equals(me));
     const mine = myIdx >= 0;
-    if (mine && !(r.finalized as boolean) && (r.values as BN[])[myIdx].toString() !== value.toString()) {
-      // N-06: correct my earlier submission (does not re-arm the lock).
+    // V-01: finalize ignores submissions older than the lock window (7 days); refresh mine well before that.
+    const STALE_AFTER_SECS = 5 * 86_400;
+    const ageSecs = mine ? Math.floor(Date.now() / 1000) - ((r.times as BN[])[myIdx]?.toNumber() ?? 0) : 0;
+    if (mine && !(r.finalized as boolean) && ((r.values as BN[])[myIdx].toString() !== value.toString() || ageSecs > STALE_AFTER_SECS)) {
+      // N-06: correct (or refresh) my earlier submission (does not re-arm the lock).
       await this.program.methods
         .updateSubmission(period, new BN(value.toString()))
         .accounts({ publisher: me, config, feed, round: roundPda })

@@ -1146,6 +1146,15 @@
             }
           },
           {
+            "name": "times",
+            "docs": [
+              "Unix ts of each submission (same order as `submitters`); refreshed by `update_submission`."
+            ],
+            "type": {
+              "vec": "i64"
+            }
+          },
+          {
             "name": "finalized",
             "type": "bool"
           },

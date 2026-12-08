@@ -2,8 +2,10 @@ use anchor_lang::prelude::*;
 
 pub const MAX_PUBLISHERS: usize = 7;
 /// While a round for a newer period is open and not finalized, the next value is visible on-chain.
-/// `roofline_perp` allows only reduce-only trading and no LP moves for this long (review R-02).
-pub const UPDATE_LOCK_SECS: i64 = 86_400;
+/// `roofline_perp` allows no trading and no LP moves for this long after the last `submit` (review R-02).
+/// It is also the freshness window of a submission: `finalize` ignores submissions older than this, so a
+/// round whose lock lapsed cannot be finalized with stale values in the same transaction as a trade (V-01).
+pub const UPDATE_LOCK_SECS: i64 = 7 * 86_400;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, InitSpace)]
 pub enum FeedStatus {
@@ -64,6 +66,9 @@ pub struct Round {
     pub submitters: Vec<Pubkey>,
     #[max_len(7)]
     pub values: Vec<u64>,
+    /// Unix ts of each submission (same order as `submitters`); refreshed by `update_submission`.
+    #[max_len(7)]
+    pub times: Vec<i64>,
     pub finalized: bool,
     pub median: u64,
     pub bump: u8,

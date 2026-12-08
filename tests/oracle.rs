@@ -585,10 +585,10 @@ fn open_round_sets_pending_and_finalize_clears_it() {
     let t0 = e.now();
     assert_eq!(e.feed_state().pending_since, t0);
     assert!(e.feed_state().view(cfg.max_staleness_secs, e.now()).update_pending);
-    // lock expires by itself after 24h
-    e.warp(86_400);
+    // lock expires by itself after UPDATE_LOCK_SECS without a finalize
+    e.warp(roofline_oracle::state::UPDATE_LOCK_SECS);
     assert!(!e.feed_state().view(cfg.max_staleness_secs, e.now()).update_pending);
-    e.warp(-86_400 + 10);
+    e.warp(-roofline_oracle::state::UPDATE_LOCK_SECS + 10);
     e.submit(&p0, P1, 300_000_000).unwrap();
     let p1 = e.pubs[1].insecure_clone();
     e.submit(&p1, P1, 300_000_000).unwrap();
@@ -669,4 +669,41 @@ fn n05_only_the_next_month_can_be_opened() {
     // skipping a month (202403 after 202401) is rejected: no chaining locks across periods
     expect_err(e.open(&p0, 202403), "PeriodNotNext");
     e.open(&p0, P2).unwrap();
+}
+
+// ------------------------------------------------- V-01 / V-02 (fourth review)
+
+#[test]
+fn v01_stale_submissions_do_not_count_until_refreshed() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000]);
+    e.warp(roofline_oracle::state::UPDATE_LOCK_SECS + 1);
+    // both submissions are older than the lock window: finalize must fail
+    expect_err(e.finalize(P1), "NotEnoughSubmissions");
+    // refreshing one is not enough, refreshing both is
+    let (p0, p1) = (e.pubs[0].insecure_clone(), e.pubs[1].insecure_clone());
+    e.update(&p0, P1, 300_000_000).unwrap();
+    expect_err(e.finalize(P1), "NotEnoughSubmissions");
+    e.update(&p1, P1, 300_000_000).unwrap();
+    e.finalize(P1).unwrap();
+}
+
+#[test]
+fn v01_fresh_submissions_inside_window_still_finalize() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000]);
+    e.warp(roofline_oracle::state::UPDATE_LOCK_SECS - 10);
+    e.finalize(P1).unwrap();
+}
+
+#[test]
+fn v02_finalize_cannot_skip_a_month() {
+    let mut e = Env::new();
+    e.fill(P1, &[300_000_000, 300_000_000, 300_000_000]);
+    e.finalize(P1).unwrap();
+    // bootstrap loophole check: a round for 202403 cannot be opened (N-05) and finalize also enforces it
+    let p0 = e.pubs[0].insecure_clone();
+    expect_err(e.open(&p0, 202403), "PeriodNotNext");
+    e.fill(P2, &[301_000_000, 301_000_000, 301_000_000]);
+    e.finalize(P2).unwrap();
 }
