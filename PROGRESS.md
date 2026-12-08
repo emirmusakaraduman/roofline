@@ -7,6 +7,9 @@
 - **Admin:** yeni feed/market admin'i Squads vault'udur (Faz 6'daki "tek anahtar" notu eski feed `NYXRSA`/`NYXRSA2` içindi). Üç üye anahtarı aynı makinede (demo).
 - **Gerçekten kalanlar (karar/ortam gerektirir):** gerçek Phantom/Solflare ile elle deneme; bağımsız temiz oturum incelemesi ve bağımsız denetim firması (mainnet öncesi şart); ayrı sahipli multisig üyeleri; TCMB kaynağı canlı EVDS'ye karşı denenmedi.
 
+## Canlıya alma (2026-12-08)
+Arayüz Vercel'de: https://roofline-gold.vercel.app (proje `roofline`, kök dizin `app`). Faucet: mint authority anahtarı Vercel'de hassas ortam değişkeni `FAUCET_SECRET_KEY` (yalnızca sunucu; devnet test mint'i). Canlıda doğrulandı: 3 sayfa 200, faucet 1000 USDC bastı, tekrar istek 429. İstemci herkese açık devnet RPC'sini kullanır (özel anahtar bundle'a konmaz). Faucet sınırları sunucusuz ortamda örnek ömrü boyunca tutulur (best effort).
+
 ## Keeper botu (2026-12-08)
 `keeper/`: açık pozisyonları (`Position` hesapları, market'e göre memcmp) tarar, yerel sağlık süzgecinden (equity ≤ 2× bakım) geçenler için `liquidate`'i zincirde simüle eder, yalnızca başarılı olacaksa gönderir ve ödülü ölçer. Oracle active değilse atlar; benign hatalar (NotLiquidatable, UpdatePending, ...) hata sayılmaz; hata durumunda üstel geri çekilme. Testler: 5 birim (`npm run test:keeper`). Devnette: gerçek programa karşı tarama + simülasyon doğrulandı (sağlıklı pozisyon `NotLiquidatable`, hesap bağlantıları doğru). **Doğrulanmadı:** canlı bir `LIQUIDATED` gönderimi, çünkü endeks aylık güncellenir ve devnette pozisyon kendiliğinden tasfiye edilebilir hale gelmez. Keeper yalnızca devnet RPC'sini kabul eder (`assertDevnet`).
 

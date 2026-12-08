@@ -8,6 +8,8 @@ Bir metropol konut endeksine (S&P CoreLogic Case-Shiller **New York**, FRED `NYX
 - **Long:** ev için biriktiren kişi, henüz giremediği piyasanın fiyat hareketine maruz kalır.
 - Teminat: projeye ait devnet test USDC'si (SPL Token, 6 ondalık, freeze authority yok).
 
+**Canlı demo (devnet):** https://roofline-gold.vercel.app — Phantom/Solflare'ı devnet'e ayarlayın, sağ üstten test USDC alın. Denetlenmemiş, gerçek para değil.
+
 ## Mimari
 
 ```mermaid
