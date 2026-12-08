@@ -2,6 +2,7 @@
 // Yalnızca projenin test mint'ini basar (config/devnet.json). Cüzdan başına ve IP başına bekleme süresi vardır.
 import { NextResponse } from "next/server";
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
@@ -12,7 +13,8 @@ const AMOUNT = 1_000n * 1_000_000n; // 1.000 test USDC
 const COOLDOWN_MS = 5 * 60 * 1000;
 const MAX_PER_HOUR = 60; // global cap, independent of any client-supplied header
 // Cooldowns persist across restarts (a plain file; this is a devnet-only faucet).
-const STATE_FILE = path.resolve(process.cwd(), ".faucet-state.json");
+// Serverless ortamlarda (Vercel) yalnızca tmp yazılabilir; orada durum örnek ömrü kadar yaşar (best effort).
+const STATE_FILE = process.env.VERCEL ? path.join(os.tmpdir(), ".faucet-state.json") : path.resolve(process.cwd(), ".faucet-state.json");
 
 type State = { wallets: Record<string, number>; recent: number[] };
 function loadState(): State {
@@ -25,14 +27,22 @@ function loadState(): State {
 function saveState(s: State, now: number) {
   for (const [k, t] of Object.entries(s.wallets)) if (now - t > COOLDOWN_MS) delete s.wallets[k];
   s.recent = s.recent.filter((t) => now - t < 3_600_000);
-  fs.writeFileSync(STATE_FILE, JSON.stringify(s));
+  try {
+    fs.writeFileSync(STATE_FILE, JSON.stringify(s));
+  } catch {
+    /* yazılamazsa sınırlar bu istek için geçerli kalır; faucet yine de çalışır */
+  }
 }
 
-function loadFaucet(): Keypair {
+function loadFaucet(): Keypair | null {
+  // Tercih: FAUCET_SECRET_KEY (JSON bayt dizisi, sunucu ortam değişkeni). Yoksa dosya yolu (yerel geliştirme).
+  const inline = process.env.FAUCET_SECRET_KEY;
+  if (inline) return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(inline) as number[]));
   const p = process.env.FAUCET_KEYPAIR_PATH;
-  if (!p) throw new Error("Faucet yapılandırılmamış (FAUCET_KEYPAIR_PATH)");
-  const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), p), "utf8")) as number[];
-  return Keypair.fromSecretKey(Uint8Array.from(raw));
+  if (!p) return null;
+  const abs = path.resolve(process.cwd(), p);
+  if (!fs.existsSync(abs)) return null;
+  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(abs, "utf8")) as number[]));
 }
 
 export async function POST(req: Request) {
@@ -57,6 +67,7 @@ export async function POST(req: Request) {
   }
   try {
     const faucet = loadFaucet();
+    if (!faucet) return NextResponse.json({ error: "Faucet bu dağıtımda kapalı" }, { status: 503 });
     const mint = new PublicKey(cfg.collateralMint);
     if (faucet.publicKey.toBase58() !== cfg.mintAuthority) throw new Error("Faucet anahtarı mint authority ile eşleşmiyor");
     const conn = new Connection(rpc, "confirmed");
